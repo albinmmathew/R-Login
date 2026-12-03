@@ -84,9 +84,9 @@ public class MainActivity extends AppCompatActivity {
             switchAutoWifi.setChecked(WifiAutoConnectManager.isAutoLoginEnabled(this));
             switchAutoWifi.setOnCheckedChangeListener((btn, isChecked) -> {
                 String[] saved = db.get("WIFI");
-                if (isChecked && (saved == null || saved[0].isEmpty() || saved[1].isEmpty())) {
-                    Toast.makeText(this, "Setup WIFI credentials first", Toast.LENGTH_SHORT).show();
+                if (isChecked && !hasCredentials(saved)) {
                     switchAutoWifi.setChecked(false);
+                    redirectToSetup("WIFI");
                     return;
                 }
                 WifiAutoConnectManager.setAutoLoginEnabled(this, isChecked);
@@ -140,17 +140,29 @@ public class MainActivity extends AppCompatActivity {
 
         if (switchAutoWifi != null && WifiAutoConnectManager.isAutoLoginEnabled(this)) {
             String[] saved = db.get("WIFI");
-            if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
+            if (!hasCredentials(saved)) {
                 switchAutoWifi.setChecked(false);
                 WifiAutoConnectManager.setAutoLoginEnabled(this, false);
             }
         }
     }
 
+    private boolean hasCredentials(String[] saved) {
+        return saved != null && saved[0] != null && !saved[0].isEmpty()
+                && saved[1] != null && !saved[1].isEmpty();
+    }
+
+    private void redirectToSetup(String site) {
+        Toast.makeText(this, "Please set up " + site + " credentials first", Toast.LENGTH_SHORT).show();
+        Intent i = new Intent(this, EditActivity.class);
+        i.putExtra("site", site);
+        startActivity(i);
+    }
+
     private void launchWithCredentials(String site, Class<?> targetActivity) {
         String[] saved = db.get(site);
-        if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
-            Toast.makeText(this, "Setup " + site + " credentials first", Toast.LENGTH_SHORT).show();
+        if (!hasCredentials(saved)) {
+            redirectToSetup(site);
             return;
         }
         Intent i = new Intent(this, targetActivity);
@@ -164,7 +176,7 @@ public class MainActivity extends AppCompatActivity {
         if (statusTxt == null) return;
         String[] saved = db.get(site);
         boolean isBrutalist = ThemeManager.isBrutalist(this);
-        if (saved != null && !saved[0].isEmpty() && !saved[1].isEmpty()) {
+        if (hasCredentials(saved)) {
             statusTxt.setText(isBrutalist ? "CONFIGURED (" + saved[0] + ")" : "Configured (" + saved[0] + ")");
             statusTxt.setTextColor(isBrutalist ? 0xFF11A677 : 0xFF4CAF50);
         } else {
@@ -188,8 +200,8 @@ public class MainActivity extends AppCompatActivity {
         if (cBtn != null) {
             cBtn.setOnClickListener(v -> {
                 String[] saved = db.get(site);
-                if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
-                    Toast.makeText(this, "Setup " + site + " credentials first", Toast.LENGTH_SHORT).show();
+                if (!hasCredentials(saved)) {
+                    redirectToSetup(site);
                     return;
                 }
 
