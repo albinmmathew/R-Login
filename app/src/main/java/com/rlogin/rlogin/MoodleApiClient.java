@@ -40,7 +40,7 @@ public class MoodleApiClient {
     );
 
     private static final Pattern LOGINTOKEN_PATTERN = Pattern.compile(
-            "name=[\"']logintoken[\"'][^>]*value=[\"']([a-zA-Z0-9]+)[\"']",
+            "<input[^>]*name=[\"']logintoken[\"'][^>]*value=[\"']([^\"']+)[\"']|<input[^>]*value=[\"']([^\"']+)[\"'][^>]*name=[\"']logintoken[\"']",
             Pattern.CASE_INSENSITIVE
     );
     private static final Pattern SESSKEY_PATTERN = Pattern.compile(
@@ -404,12 +404,15 @@ public class MoodleApiClient {
         long nowSec = System.currentTimeMillis() / 1000L;
         long fromSec = nowSec - (30L * 24L * 3600L);
 
-        if (progress != null) progress.onProgress("Connecting to Moodle LMS...");
-        String sessKey = ensureMoodleSessionKey(username, password, progress);
+        JSONArray rawEvents = new JSONArray();
+        Exception calendarError = null;
 
-        if (progress != null) progress.onProgress("Fetching assignments and deadlines...");
-        JSONArray rpcPayload = new JSONArray();
         try {
+            if (progress != null) progress.onProgress("Connecting to Moodle LMS...");
+            String sessKey = ensureMoodleSessionKey(username, password, progress);
+
+            if (progress != null) progress.onProgress("Fetching assignments and deadlines...");
+            JSONArray rpcPayload = new JSONArray();
             JSONObject args = new JSONObject();
             args.put("timesortfrom", fromSec);
             args.put("limitnum", 100);
@@ -418,19 +421,16 @@ public class MoodleApiClient {
             call.put("methodname", "core_calendar_get_action_events_by_timesort");
             call.put("args", args);
             rpcPayload.put(call);
-        } catch (Exception ignored) {}
 
-        String rpcUrl = BASE_URL + "/lib/ajax/service.php?sesskey="
-                + URLEncoder.encode(sessKey, "UTF-8")
-                + "&info=core_calendar_get_action_events_by_timesort";
+            String rpcUrl = BASE_URL + "/lib/ajax/service.php?sesskey="
+                    + URLEncoder.encode(sessKey, "UTF-8")
+                    + "&info=core_calendar_get_action_events_by_timesort";
 
-        PortalHttpClient.HttpResponse rpcResp = PortalHttpClient.postJson(rpcUrl, rpcPayload.toString(), 20000);
-        if (rpcResp.status >= 400) {
-            throw new IOException("Moodle calendar endpoint returned HTTP " + rpcResp.status);
-        }
+            PortalHttpClient.HttpResponse rpcResp = PortalHttpClient.postJson(rpcUrl, rpcPayload.toString(), 20000);
+            if (rpcResp.status >= 400) {
+                throw new IOException("Moodle calendar endpoint returned HTTP " + rpcResp.status);
+            }
 
-        JSONArray rawEvents = new JSONArray();
-        try {
             JSONArray rpcArr = new JSONArray(rpcResp.body);
             JSONObject first = rpcArr.optJSONObject(0);
             if (first != null && first.optBoolean("error", false)) {
@@ -440,17 +440,27 @@ public class MoodleApiClient {
                 JSONArray evs = first.getJSONObject("data").optJSONArray("events");
                 if (evs != null) rawEvents = evs;
             }
-        } catch (IOException e) {
-            throw e;
         } catch (Exception e) {
-            throw new IOException("Unexpected response from Moodle calendar service.");
+            calendarError = e;
         }
 
-        // Check submission status via Moodle Web Service token (just like R-Login Official)
+        // Obtain Moodle Web Service token (works independently of HTML logintoken/sesskey)
         String wsToken = null;
+        Exception wsError = null;
         try {
+            if (progress != null && calendarError != null) {
+                progress.onProgress("Syncing via Moodle Web Services...");
+            }
             wsToken = obtainWsToken(username, password);
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            wsError = e;
+        }
+
+        if (calendarError != null && wsToken == null) {
+            if (wsError instanceof IOException) throw (IOException) wsError;
+            if (calendarError instanceof IOException) throw (IOException) calendarError;
+            throw new IOException("Unable to load assignments from Moodle.");
+        }
 
         List<Long> assignIdsToCheck = new ArrayList<>();
         for (int i = 0; i < rawEvents.length(); i++) {
@@ -575,6 +585,7 @@ public class MoodleApiClient {
                                     continue;
                                 }
                                 seenIds.add(assignId);
+                                boolean isSub = fetchSubmissionStatus(wsToken, a.optLong("id", 0));
                                 JSONObject item = new JSONObject();
                                 item.put("id", assignId);
                                 item.put("title", a.optString("name", "Assignment"));
@@ -587,7 +598,7 @@ public class MoodleApiClient {
                                         ? (BASE_URL + "/mod/assign/view.php?id=" + cmid)
                                         : (BASE_URL + "/my/"));
                                 item.put("activityType", "assign");
-                                item.put("isSubmitted", false);
+                                item.put("isSubmitted", isSub);
                                 output.put(item);
                             }
                         }
@@ -597,6 +608,27 @@ public class MoodleApiClient {
         }
 
         return output.toString();
+    }
+
+    private static boolean fetchSubmissionStatus(String wsToken, long assignId) {
+        if (wsToken == null || assignId <= 0) return false;
+        try {
+            Map<String, String> p = new LinkedHashMap<>();
+            p.put("wstoken", wsToken);
+            p.put("wsfunction", "mod_assign_get_submission_status");
+            p.put("assignid", String.valueOf(assignId));
+            p.put("moodlewsrestformat", "json");
+            PortalHttpClient.HttpResponse stResp = PortalHttpClient.get(
+                    PortalHttpClient.buildQueryUrl(REST_URL, p), 10000);
+            if (stResp.status < 400) {
+                JSONObject stJson = new JSONObject(stResp.body);
+                JSONObject lastAttempt = stJson.optJSONObject("lastattempt");
+                JSONObject submission = lastAttempt != null ? lastAttempt.optJSONObject("submission") : null;
+                String status = submission != null ? submission.optString("status", "") : "";
+                return "submitted".equalsIgnoreCase(status);
+            }
+        } catch (Exception ignored) {}
+        return false;
     }
 
     private static String ensureMoodleSessionKey(
@@ -619,7 +651,7 @@ public class MoodleApiClient {
             PortalHttpClient.clearCookiesForHost("lms.rajagiri.edu");
             throw new IOException("Unable to extract Moodle login token.");
         }
-        String loginToken = m.group(1);
+        String loginToken = m.group(1) != null ? m.group(1) : m.group(2);
 
         Map<String, String> fields = new LinkedHashMap<>();
         fields.put("logintoken", loginToken);
