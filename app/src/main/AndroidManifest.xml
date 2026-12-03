@@ -33,7 +33,9 @@
         <activity android:name=".WebActivity" />
         <activity android:name=".EditActivity" />
         <activity android:name=".ReportActivity" />
+        <activity android:name=".MarksheetActivity" />
         <activity android:name=".AssignmentActivity" />
+        <activity android:name=".CourseNotesActivity" />
         <activity android:name=".SettingsActivity" />
 
         <!-- Quick Settings Tile for top notification shade (TileService) -->

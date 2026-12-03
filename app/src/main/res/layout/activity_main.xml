@@ -251,6 +251,14 @@
                             android:textColor="#FFFFFF"
                             android:text="Attendance" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/m_fedena"
+                        style="?attr/materialButtonTonalStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Marksheet &amp; Grades" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -339,6 +347,14 @@
                             android:textColor="#FFFFFF"
                             android:text="Assignments" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/n_lms"
+                        style="?attr/materialButtonTonalStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Course Notes &amp; Materials" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

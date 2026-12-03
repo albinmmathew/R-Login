@@ -59,32 +59,22 @@ public class MainActivity extends AppCompatActivity {
 
         Button rFedena = findViewById(R.id.r_fedena);
         if (rFedena != null) {
-            rFedena.setOnClickListener(v -> {
-                String[] saved = db.get("FEDENA");
-                if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
-                    Toast.makeText(this, "Setup FEDENA credentials first", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Intent i = new Intent(this, ReportActivity.class);
-                i.putExtra("user", saved[0]);
-                i.putExtra("pass", Crypt.dec(saved[1]));
-                startActivity(i);
-            });
+            rFedena.setOnClickListener(v -> launchWithCredentials("FEDENA", ReportActivity.class));
+        }
+
+        Button mFedena = findViewById(R.id.m_fedena);
+        if (mFedena != null) {
+            mFedena.setOnClickListener(v -> launchWithCredentials("FEDENA", MarksheetActivity.class));
         }
 
         Button rLms = findViewById(R.id.r_lms);
         if (rLms != null) {
-            rLms.setOnClickListener(v -> {
-                String[] saved = db.get("LMS");
-                if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
-                    Toast.makeText(this, "Setup LMS credentials first", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Intent i = new Intent(this, AssignmentActivity.class);
-                i.putExtra("user", saved[0]);
-                i.putExtra("pass", Crypt.dec(saved[1]));
-                startActivity(i);
-            });
+            rLms.setOnClickListener(v -> launchWithCredentials("LMS", AssignmentActivity.class));
+        }
+
+        Button nLms = findViewById(R.id.n_lms);
+        if (nLms != null) {
+            nLms.setOnClickListener(v -> launchWithCredentials("LMS", CourseNotesActivity.class));
         }
 
         // Initialize and bind auto-login toggle
@@ -155,6 +145,18 @@ public class MainActivity extends AppCompatActivity {
                 WifiAutoConnectManager.setAutoLoginEnabled(this, false);
             }
         }
+    }
+
+    private void launchWithCredentials(String site, Class<?> targetActivity) {
+        String[] saved = db.get(site);
+        if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
+            Toast.makeText(this, "Setup " + site + " credentials first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent i = new Intent(this, targetActivity);
+        i.putExtra("user", saved[0]);
+        i.putExtra("pass", Crypt.dec(saved[1]));
+        startActivity(i);
     }
 
     private void updateStatus(String site, int statusId) {
