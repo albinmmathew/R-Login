@@ -107,4 +107,14 @@ public class FedenaHtmlParserTest {
                 authFile
         );
     }
+
+    @Test
+    public void reportAdapter_computeBunkerText_handlesAllThresholdCases() {
+        assertEquals("", ReportAdapter.computeBunkerText(0, 0));
+        assertEquals("Safe to cut 6 classes", ReportAdapter.computeBunkerText(26, 24));
+        assertEquals("Safe to cut 1 class", ReportAdapter.computeBunkerText(100, 76));
+        assertEquals("At 75% threshold — don't miss next class", ReportAdapter.computeBunkerText(20, 15));
+        assertEquals("Attend next 4 classes for 75%", ReportAdapter.computeBunkerText(20, 14));
+        assertEquals("Attend next 1 class for 75%", ReportAdapter.computeBunkerText(5, 3.5));
+    }
 }
