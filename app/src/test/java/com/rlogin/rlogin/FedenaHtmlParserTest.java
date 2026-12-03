@@ -1,0 +1,110 @@
+package com.rlogin.rlogin;
+
+import org.junit.Test;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.Assert.*;
+
+public class FedenaHtmlParserTest {
+
+    @Test
+    public void parseLinkList_extractsExamReportsAndExcludesHome() {
+        String html = "<div>"
+                + "<a href='/student_academics'>Academics home</a>"
+                + "<a href='/student_academics/exam_report/101'>Semester 1 Exam</a>"
+                + "<a href='https://fedena.rajagiri.edu/student_academics/exam_report/102'>Semester 2 Exam</a>"
+                + "<a href='/dashboard'>Dashboard</a>"
+                + "</div>";
+
+        List<FedenaHtmlParser.ExamGroupItem> items = FedenaHtmlParser.parseLinkList(
+                html,
+                "https://fedena.rajagiri.edu/student_academics/student_exam_groups",
+                "exam_report|student_academics",
+                null,
+                Collections.singletonList("Academics home")
+        );
+
+        assertEquals(2, items.size());
+        assertEquals("Semester 1 Exam", items.get(0).title);
+        assertEquals("https://fedena.rajagiri.edu/student_academics/exam_report/101", items.get(0).url);
+        assertEquals("Semester 2 Exam", items.get(1).title);
+    }
+
+    @Test
+    public void parseDynamicTable_handlesColspanRowspanMarksTable() {
+        String html = "<div class='student-info'>Name : Alice Student<br/>Register Number : 23MCA001<br/>Programme : MCA</div>"
+                + "<table>"
+                + "<tr>"
+                + "  <th rowspan='2'>Subject Code</th>"
+                + "  <th rowspan='2'>Subjects</th>"
+                + "  <th colspan='2'>Internal</th>"
+                + "  <th colspan='2'>External</th>"
+                + "  <th colspan='2'>Total</th>"
+                + "</tr>"
+                + "<tr>"
+                + "  <th>Max</th><th>Awarded</th>"
+                + "  <th>Max</th><th>Awarded</th>"
+                + "  <th>Max</th><th>Awarded</th>"
+                + "</tr>"
+                + "<tr>"
+                + "  <td>MCA301</td><td>Cloud Computing</td>"
+                + "  <td>40</td><td>36</td>"
+                + "  <td>60</td><td>52</td>"
+                + "  <td>100</td><td>88</td>"
+                + "</tr>"
+                + "</table>";
+
+        Map<String, String> headerPatterns = new LinkedHashMap<>();
+        headerPatterns.put("name", "Name\\s*:\\s*([^\\n<]+)");
+        headerPatterns.put("register_number", "Register Number\\s*:\\s*([^\\n<]+)");
+        headerPatterns.put("programme", "Programme\\s*:\\s*([^\\n<]+)");
+        Map<String, String> studentHeader = FedenaHtmlParser.extractKeyValuePatterns(html, headerPatterns);
+
+        assertEquals("Alice Student", studentHeader.get("name"));
+        assertEquals("23MCA001", studentHeader.get("register_number"));
+        assertEquals("MCA", studentHeader.get("programme"));
+
+        Map<String, String> keywords = new LinkedHashMap<>();
+        keywords.put("code", "subject code");
+        keywords.put("subject", "subjects");
+        keywords.put("external_max", "external max");
+        keywords.put("external_awarded", "external awarded");
+        keywords.put("internal_max", "internal max");
+        keywords.put("internal_awarded", "internal awarded");
+        keywords.put("total_max", "total max");
+        keywords.put("total_awarded", "total awarded");
+
+        FedenaHtmlParser.DynamicTableResult result = FedenaHtmlParser.parseDynamicTable(html, keywords);
+        assertEquals(1, result.rows.size());
+        Map<String, String> row = result.rows.get(0);
+        assertEquals("MCA301", row.get("code"));
+        assertEquals("Cloud Computing", row.get("subject"));
+        assertEquals("36", row.get("internal_awarded"));
+        assertEquals("40", row.get("internal_max"));
+        assertEquals("52", row.get("external_awarded"));
+        assertEquals("60", row.get("external_max"));
+        assertEquals("88", row.get("total_awarded"));
+        assertEquals("100", row.get("total_max"));
+    }
+
+    @Test
+    public void portalHttpClient_buildsAuthenticatedUrlAndResolvesRelativePaths() {
+        String resolved = PortalHttpClient.resolveUrl(
+                "/student_academics/exam_report/5",
+                "https://fedena.rajagiri.edu/student_academics/student_exam_groups"
+        );
+        assertEquals("https://fedena.rajagiri.edu/student_academics/exam_report/5", resolved);
+
+        String authFile = MoodleApiClient.buildAuthenticatedFileUrl(
+                "https://lms.rajagiri.edu/webservice/pluginfile.php/123/mod_resource/content/1/notes.pdf?forcedownload=1",
+                "abc123"
+        );
+        assertEquals(
+                "https://lms.rajagiri.edu/webservice/pluginfile.php/123/mod_resource/content/1/notes.pdf?forcedownload=1&token=abc123",
+                authFile
+        );
+    }
+}
