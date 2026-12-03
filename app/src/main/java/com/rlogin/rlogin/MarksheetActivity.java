@@ -2,13 +2,18 @@ package com.rlogin.rlogin;
 
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
+import android.util.TypedValue;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
@@ -168,26 +173,90 @@ public class MarksheetActivity extends AppCompatActivity {
 
     private void showExamPickerDialog() {
         if (examGroups.isEmpty() || isLoading) return;
-        String[] titles = new String[examGroups.size()];
-        int checked = -1;
-        for (int i = 0; i < examGroups.size(); i++) {
-            titles[i] = examGroups.get(i).title;
-            if (selectedExam != null && selectedExam.url.equals(examGroups.get(i).url)) {
-                checked = i;
-            }
+        boolean isBrutalist = ThemeManager.isBrutalist(this);
+        int dialogLayout = isBrutalist
+                ? R.layout.dialog_exam_picker_brutalist
+                : R.layout.dialog_exam_picker;
+        int optionLayout = isBrutalist
+                ? R.layout.item_exam_option_brutalist
+                : R.layout.item_exam_option;
+
+        LayoutInflater inflater = LayoutInflater.from(this);
+        View dialogView = inflater.inflate(dialogLayout, null);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(dialogView)
+                .create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         }
 
-        new AlertDialog.Builder(this)
-                .setTitle("Select Examination")
-                .setSingleChoiceItems(titles, checked, (dialog, which) -> {
-                    dialog.dismiss();
-                    FedenaHtmlParser.ExamGroupItem picked = examGroups.get(which);
-                    selectedExam = picked;
-                    btnSelectExam.setText(picked.title + " ▾");
-                    loadExamDetail(picked);
-                })
-                .setNegativeButton("Close", null)
-                .show();
+        TextView txtCount = dialogView.findViewById(R.id.txt_exam_count);
+        if (txtCount != null) {
+            int count = examGroups.size();
+            txtCount.setText(isBrutalist
+                    ? count + (count == 1 ? " EXAM" : " EXAMS")
+                    : count + (count == 1 ? " examination available" : " examinations available"));
+        }
+
+        ScrollView scroll = dialogView.findViewById(R.id.scroll_exam_list);
+        LinearLayout container = dialogView.findViewById(R.id.container_exam_options);
+
+        TypedValue primaryVal = new TypedValue();
+        TypedValue containerVal = new TypedValue();
+        getTheme().resolveAttribute(androidx.appcompat.R.attr.colorPrimary, primaryVal, true);
+        getTheme().resolveAttribute(com.google.android.material.R.attr.colorPrimaryContainer, containerVal, true);
+
+        for (FedenaHtmlParser.ExamGroupItem item : examGroups) {
+            View optView = inflater.inflate(optionLayout, container, false);
+            TextView txtTitle = optView.findViewById(R.id.txt_option_title);
+            TextView txtCheck = optView.findViewById(R.id.txt_option_check);
+            boolean isSelected = selectedExam != null && selectedExam.url.equals(item.url);
+
+            txtTitle.setText(item.title);
+            txtCheck.setVisibility(isSelected ? View.VISIBLE : View.GONE);
+
+            if (isBrutalist) {
+                optView.setBackgroundResource(isSelected ? R.drawable.bg_neo_card_mint : R.drawable.bg_neo_input);
+            } else if (optView instanceof com.google.android.material.card.MaterialCardView) {
+                com.google.android.material.card.MaterialCardView card =
+                        (com.google.android.material.card.MaterialCardView) optView;
+                if (isSelected) {
+                    card.setCardBackgroundColor(containerVal.data);
+                    card.setStrokeColor(primaryVal.data);
+                    card.setStrokeWidth((int) (2 * getResources().getDisplayMetrics().density));
+                    txtTitle.setTextColor(primaryVal.data);
+                    txtTitle.setTypeface(Typeface.DEFAULT_BOLD);
+                }
+            }
+
+            optView.setOnClickListener(v -> {
+                dialog.dismiss();
+                selectedExam = item;
+                btnSelectExam.setText(item.title + " ▾");
+                loadExamDetail(item);
+            });
+            container.addView(optView);
+        }
+
+        Button btnClose = dialogView.findViewById(R.id.btn_close_picker);
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> dialog.dismiss());
+        }
+
+        dialog.setOnShowListener(d -> {
+            if (scroll != null) {
+                int screenHeight = getResources().getDisplayMetrics().heightPixels;
+                int maxHeight = Math.max(
+                        (int) (screenHeight * 0.50f),
+                        (int) (280 * getResources().getDisplayMetrics().density));
+                if (scroll.getHeight() > maxHeight) {
+                    scroll.getLayoutParams().height = maxHeight;
+                    scroll.requestLayout();
+                }
+            }
+        });
+
+        dialog.show();
     }
 
     private void loadExamDetail(FedenaHtmlParser.ExamGroupItem item) {
