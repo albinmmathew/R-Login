@@ -78,8 +78,83 @@
                 </LinearLayout>
             </FrameLayout>
 
+            <!-- Lock Gate Card (shown when existing credentials require device unlock) -->
+            <FrameLayout
+                android:id="@+id/card_lock_gate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                android:background="@drawable/bg_neo_card">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.03"
+                        android:text="AUTHENTICATION REQUIRED"
+                        android:textColor="@color/neo_ink"
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:layout_width="match_parent"
+                        android:layout_height="2dp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="14dp"
+                        android:layerType="software"
+                        android:src="@drawable/bg_neo_divider_dashed" />
+
+                    <TextView
+                        android:id="@+id/txt_lock_subtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="20dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:text="Unlock with your phone PIN, pattern, password, or biometrics to view or update saved credentials."
+                        android:textColor="@color/neo_muted"
+                        android:textSize="13sp" />
+
+                    <Button
+                        android:id="@+id/btn_unlock"
+                        android:layout_width="match_parent"
+                        android:layout_height="52dp"
+                        android:background="@drawable/bg_neo_btn_primary"
+                        app:backgroundTint="@null"
+                        android:stateListAnimator="@null"
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.04"
+                        android:text="UNLOCK →"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btn_locked_back"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_neo_btn_secondary"
+                        app:backgroundTint="@null"
+                        android:stateListAnimator="@null"
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.04"
+                        android:text="GO BACK"
+                        android:textColor="@color/neo_ink"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                </LinearLayout>
+            </FrameLayout>
+
             <!-- Main Inputs Card -->
             <FrameLayout
+                android:id="@+id/card_form"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_neo_card">
@@ -99,6 +174,18 @@
                         android:text="ENTER CREDENTIALS"
                         android:textColor="@color/neo_ink"
                         android:textSize="18sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/txt_existing_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:visibility="gone"
+                        android:fontFamily="monospace"
+                        android:text="SAVED • UPDATING WILL FLUSH PREVIOUS SESSION"
+                        android:textColor="@color/neo_brand"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <!-- Dashed Divider -->
@@ -196,6 +283,23 @@
                         android:text="SAVE CREDENTIALS →"
                         android:textColor="#FFFFFF"
                         android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <!-- Delete Credentials Button -->
+                    <Button
+                        android:id="@+id/d_btn"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="12dp"
+                        android:visibility="gone"
+                        android:background="@drawable/bg_neo_btn_secondary"
+                        app:backgroundTint="@null"
+                        android:stateListAnimator="@null"
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.04"
+                        android:text="DELETE SAVED CREDENTIALS"
+                        android:textColor="@color/neo_danger"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                 </LinearLayout>

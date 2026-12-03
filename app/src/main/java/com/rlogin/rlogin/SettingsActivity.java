@@ -7,7 +7,9 @@ import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
@@ -53,7 +55,53 @@ public class SettingsActivity extends AppCompatActivity {
 
         setupThemeCards();
         setupNightModeToggle();
+        setupSecurityRows();
         setupUpdateAndAboutRows();
+    }
+
+    private void setupSecurityRows() {
+        View rowWipe = findViewById(R.id.row_wipe_credentials);
+        if (rowWipe != null) {
+            rowWipe.setOnClickListener(v -> confirmWipeAllCredentials());
+        }
+    }
+
+    private void confirmWipeAllCredentials() {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete All Saved Credentials")
+                .setMessage("Are you sure you want to remove all saved usernames, passwords, active sessions, and offline caches from this device?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) ->
+                        DeviceAuth.authenticate(
+                                this,
+                                "Verify your identity to delete all saved credentials",
+                                (authenticated, status, error) -> {
+                                    if (isFinishing() || isDestroyed()) return;
+                                    if (!authenticated) {
+                                        Toast.makeText(
+                                                this,
+                                                "Verification required. Saved credentials were not deleted.",
+                                                Toast.LENGTH_SHORT
+                                        ).show();
+                                        return;
+                                    }
+                                    Db db = new Db(this);
+                                    String[] wifiSaved = db.get("WIFI");
+                                    String wifiUser = wifiSaved != null ? wifiSaved[0] : "";
+                                    db.deleteAllCredentials();
+                                    WifiAutoConnectManager.setAutoLoginEnabled(this, false);
+                                    SessionFlush.flushAllSessions(this, wifiUser, () -> {
+                                        if (isFinishing() || isDestroyed()) return;
+                                        Toast.makeText(
+                                                this,
+                                                "All saved credentials and sessions have been cleared.",
+                                                Toast.LENGTH_SHORT
+                                        ).show();
+                                    });
+                                }
+                        )
+                )
+                .show();
     }
 
     private void setupThemeCards() {
@@ -209,8 +257,8 @@ public class SettingsActivity extends AppCompatActivity {
                 "A lightweight, all-in-one campus portal utility built for Rajagiri College of Social Sciences.\n\n" +
                 "### Key Capabilities\n" +
                 "- Wi-Fi captive portal auto-login\n" +
-                "- Fedena portal launcher & attendance calculator\n" +
-                "- Moodle LMS assignment tracker & due dates\n\n" +
+                "- Fedena portal, attendance calculator & marksheets\n" +
+                "- Moodle LMS assignment tracker & course notes\n\n" +
                 "### Contributors\n" +
                 "- Shyam James ([@shyamjames](https://github.com/shyamjames)) - Neo-Brutalist Theme & Visual Design\n" +
                 "- Albin M Mathew ([@albinmmathew](https://github.com/albinmmathew)) - Core Architecture & Security\n\n" +

@@ -3,17 +3,35 @@ package com.rlogin.rlogin;
 import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.google.android.material.appbar.MaterialToolbar;
 
 public class EditActivity extends AppCompatActivity {
+    private Db db;
+    private String displayName;
+    private String previousUsername = "";
+    private boolean hasExistingKey = false;
+    private boolean isUnlocking = false;
+
+    private View cardLockGate;
+    private View cardForm;
+    private TextView txtLockSubtitle;
+    private TextView txtExistingHint;
+    private Button btnUnlock;
+    private EditText uBox;
+    private EditText pBox;
+    private Button sBtn;
+    private Button dBtn;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         ThemeManager.applyTheme(this);
@@ -28,7 +46,7 @@ public class EditActivity extends AppCompatActivity {
         setContentView(ThemeManager.isBrutalist(this) ? R.layout.activity_edit_brutalist : R.layout.activity_edit);
 
         String site = getIntent().getStringExtra("site");
-        String displayName = site != null ? site : "Service";
+        displayName = site != null ? site : "Service";
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -43,10 +61,18 @@ public class EditActivity extends AppCompatActivity {
             title.setText("Enter " + displayName + " Credentials");
         }
 
-        EditText uBox = findViewById(R.id.u_box);
-        EditText pBox = findViewById(R.id.p_box);
+        cardLockGate = findViewById(R.id.card_lock_gate);
+        cardForm = findViewById(R.id.card_form);
+        txtLockSubtitle = findViewById(R.id.txt_lock_subtitle);
+        txtExistingHint = findViewById(R.id.txt_existing_hint);
+        btnUnlock = findViewById(R.id.btn_unlock);
+        Button btnLockedBack = findViewById(R.id.btn_locked_back);
+
+        uBox = findViewById(R.id.u_box);
+        pBox = findViewById(R.id.p_box);
         ImageButton btnTogglePassword = findViewById(R.id.btn_toggle_password);
-        Button sBtn = findViewById(R.id.s_btn);
+        sBtn = findViewById(R.id.s_btn);
+        dBtn = findViewById(R.id.d_btn);
 
         if (btnTogglePassword != null) {
             final boolean[] isPasswordVisible = {false};
@@ -63,23 +89,125 @@ public class EditActivity extends AppCompatActivity {
             });
         }
 
-        Db db = new Db(this);
-        String[] saved = db.get(displayName);
-        if (saved != null) {
-            uBox.setText(saved[0]);
-            pBox.setText(Crypt.dec(saved[1]));
+        if (btnUnlock != null) {
+            btnUnlock.setOnClickListener(v -> requestDeviceUnlock());
+        }
+        if (btnLockedBack != null) {
+            btnLockedBack.setOnClickListener(v -> finish());
         }
 
-        sBtn.setOnClickListener(v -> {
-            String u = uBox.getText().toString().trim();
-            String p = pBox.getText().toString();
-            if (u.isEmpty() || p.isEmpty()) {
-                Toast.makeText(this, "Username and Password cannot be empty", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            db.save(displayName, u, Crypt.enc(p));
-            Toast.makeText(this, displayName + " credentials saved securely!", Toast.LENGTH_SHORT).show();
+        db = new Db(this);
+        String[] saved = db.get(displayName);
+        if (saved != null && saved[0] != null && !saved[0].isEmpty()
+                && saved[1] != null && !saved[1].isEmpty()) {
+            hasExistingKey = true;
+            previousUsername = saved[0];
+            showLockedState();
+            requestDeviceUnlock();
+        } else {
+            showUnlockedState(null);
+        }
+
+        sBtn.setOnClickListener(v -> handleSave());
+        if (dBtn != null) {
+            dBtn.setOnClickListener(v -> confirmDelete());
+        }
+    }
+
+    private void showLockedState() {
+        if (cardLockGate != null) cardLockGate.setVisibility(View.VISIBLE);
+        if (cardForm != null) cardForm.setVisibility(View.GONE);
+        if (txtLockSubtitle != null) {
+            txtLockSubtitle.setText("Unlock with your phone PIN, pattern, password, or biometrics to view or update " + displayName + " credentials.");
+        }
+    }
+
+    private void showUnlockedState(String[] savedCreds) {
+        if (cardLockGate != null) cardLockGate.setVisibility(View.GONE);
+        if (cardForm != null) cardForm.setVisibility(View.VISIBLE);
+        if (savedCreds != null) {
+            uBox.setText(savedCreds[0]);
+            pBox.setText(Crypt.dec(savedCreds[1]));
+            if (txtExistingHint != null) txtExistingHint.setVisibility(View.VISIBLE);
+            if (dBtn != null) dBtn.setVisibility(View.VISIBLE);
+            sBtn.setText(ThemeManager.isBrutalist(this) ? "UPDATE CREDENTIALS →" : "Update Credentials");
+        } else {
+            if (txtExistingHint != null) txtExistingHint.setVisibility(View.GONE);
+            if (dBtn != null) dBtn.setVisibility(View.GONE);
+        }
+    }
+
+    private void requestDeviceUnlock() {
+        if (isUnlocking) return;
+        isUnlocking = true;
+        if (btnUnlock != null) btnUnlock.setEnabled(false);
+
+        DeviceAuth.authenticate(
+                this,
+                "Verify your identity to manage " + displayName + " credentials",
+                (authenticated, status, error) -> {
+                    isUnlocking = false;
+                    if (btnUnlock != null) btnUnlock.setEnabled(true);
+                    if (isFinishing() || isDestroyed()) return;
+
+                    if (authenticated) {
+                        String[] saved = db.get(displayName);
+                        showUnlockedState(saved);
+                    } else {
+                        if (txtLockSubtitle != null) {
+                            txtLockSubtitle.setText(
+                                    (error != null && !error.trim().isEmpty())
+                                            ? error
+                                            : "Device verification is required to view or change saved credentials."
+                            );
+                        }
+                    }
+                }
+        );
+    }
+
+    private void handleSave() {
+        String u = uBox.getText() != null ? uBox.getText().toString().trim() : "";
+        String p = pBox.getText() != null ? pBox.getText().toString() : "";
+        if (u.isEmpty() || p.isEmpty()) {
+            Toast.makeText(this, "Username and Password cannot be empty", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        sBtn.setEnabled(false);
+        if (dBtn != null) dBtn.setEnabled(false);
+
+        db.save(displayName, u, Crypt.enc(p));
+        String logoutUser = (previousUsername != null && !previousUsername.isEmpty()) ? previousUsername : u;
+
+        // Flush previous session cookies, server session, and cached data so account switches take effect immediately
+        SessionFlush.flushProviderSession(this, displayName, logoutUser, () -> {
+            if (isFinishing() || isDestroyed()) return;
+            Toast.makeText(this, displayName + " credentials saved & session refreshed!", Toast.LENGTH_SHORT).show();
             finish();
         });
+    }
+
+    private void confirmDelete() {
+        new AlertDialog.Builder(this)
+                .setTitle("Delete " + displayName + " Credentials")
+                .setMessage("Remove saved username and password for " + displayName + " and log out of any active session?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    sBtn.setEnabled(false);
+                    if (dBtn != null) dBtn.setEnabled(false);
+
+                    db.deleteCredentials(displayName);
+                    if ("WIFI".equalsIgnoreCase(displayName)) {
+                        WifiAutoConnectManager.setAutoLoginEnabled(this, false);
+                    }
+
+                    SessionFlush.flushProviderSession(this, displayName, previousUsername, () -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        Toast.makeText(this, displayName + " credentials deleted.", Toast.LENGTH_SHORT).show();
+                        finish();
+                    });
+                })
+                .show();
     }
 }
