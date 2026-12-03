@@ -204,9 +204,9 @@ public class Db extends SQLiteOpenHelper {
     public void cleanupOldCompletedAssignments() {
         SQLiteDatabase db = getWritableDatabase();
         long now = System.currentTimeMillis();
-        long oneFortyDaysMillis = 140L * 24L * 3600L * 1000L;
-        long cutoff = now - oneFortyDaysMillis;
-        // Purge completed assignments whose completion time is older than 140 days (full semester lifespan):
+        long thirtyDaysMillis = 30L * 24L * 3600L * 1000L;
+        long cutoff = now - thirtyDaysMillis;
+        // Purge completed assignments whose completion time is older than 30 days:
         db.delete("assignment_status", "(completed_at > 0 AND completed_at < ?) OR (completed_at = 0 AND due_timestamp > 0 AND (due_timestamp * 1000) < ?)", new String[]{String.valueOf(cutoff), String.valueOf(cutoff)});
     }
 

@@ -274,11 +274,11 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
         int completed = 0;
 
         long now = System.currentTimeMillis();
-        long oneFortyDaysMillis = 140L * 24L * 3600L * 1000L;
+        long thirtyDaysMillis = 30L * 24L * 3600L * 1000L;
 
         for (AssignmentItem item : allAssignments) {
             if (item.isClosed()) {
-                if (item.getDueTimestamp() <= 0 || (now - item.getDueTimestamp() * 1000L) <= oneFortyDaysMillis || item.isManuallyClosed()) {
+                if (item.getDueTimestamp() <= 0 || (now - item.getDueTimestamp() * 1000L) <= thirtyDaysMillis || item.isManuallyClosed()) {
                     completed++;
                 }
             } else if (item.getState() == AssignmentItem.STATE_OVERDUE) {
@@ -296,13 +296,13 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
     private void applyFilter() {
         List<AssignmentItem> filtered = new ArrayList<>();
         long now = System.currentTimeMillis();
-        long oneFortyDaysMillis = 140L * 24L * 3600L * 1000L;
+        long thirtyDaysMillis = 30L * 24L * 3600L * 1000L;
 
         for (AssignmentItem item : allAssignments) {
             if (currentFilter == FILTER_COMPLETED) {
                 if (item.isClosed()) {
-                    // Retain completed assignments within 140 days (always retain manually closed tasks)
-                    if (item.getDueTimestamp() > 0 && (now - item.getDueTimestamp() * 1000L) > oneFortyDaysMillis && !item.isManuallyClosed()) {
+                    // Retain completed assignments within 30 days (always retain manually closed tasks)
+                    if (item.getDueTimestamp() > 0 && (now - item.getDueTimestamp() * 1000L) > thirtyDaysMillis && !item.isManuallyClosed()) {
                         continue;
                     }
                     filtered.add(item);

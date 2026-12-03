@@ -25,11 +25,23 @@ public class SessionFlush {
 
     public static void flushProviderSession(
             Context context, String site, String previousUsername, Runnable onComplete) {
+        flushProviderSession(context, site, previousUsername, true, onComplete);
+    }
+
+    public static void flushProviderSession(
+            Context context,
+            String site,
+            String previousUsername,
+            boolean clearLocalCaches,
+            Runnable onComplete
+    ) {
         final Context appCtx = context.getApplicationContext();
 
-        // 1. Immediately clear local offline caches and in-memory tokens/cookies
-        Db db = new Db(appCtx);
-        db.clearProviderCaches(site);
+        // 1. Clear local offline caches only when switching accounts or deleting credentials
+        if (clearLocalCaches) {
+            Db db = new Db(appCtx);
+            db.clearProviderCaches(site);
+        }
 
         if ("FEDENA".equalsIgnoreCase(site)) {
             PortalHttpClient.clearCookiesForHost("fedena.rajagiri.edu");

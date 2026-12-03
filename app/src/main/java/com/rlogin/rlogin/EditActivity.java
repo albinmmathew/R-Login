@@ -179,9 +179,12 @@ public class EditActivity extends AppCompatActivity {
 
         db.save(displayName, u, Crypt.enc(p));
         String logoutUser = (previousUsername != null && !previousUsername.isEmpty()) ? previousUsername : u;
+        boolean usernameChanged = previousUsername != null
+                && !previousUsername.isEmpty()
+                && !previousUsername.equals(u);
 
-        // Flush previous session cookies, server session, and cached data so account switches take effect immediately
-        SessionFlush.flushProviderSession(this, displayName, logoutUser, () -> {
+        // Flush previous session cookies and server session; only clear cached data if username changed
+        SessionFlush.flushProviderSession(this, displayName, logoutUser, usernameChanged, () -> {
             if (isFinishing() || isDestroyed()) return;
             Toast.makeText(this, displayName + " credentials saved & session refreshed!", Toast.LENGTH_SHORT).show();
             finish();
@@ -202,7 +205,7 @@ public class EditActivity extends AppCompatActivity {
                         WifiAutoConnectManager.setAutoLoginEnabled(this, false);
                     }
 
-                    SessionFlush.flushProviderSession(this, displayName, previousUsername, () -> {
+                    SessionFlush.flushProviderSession(this, displayName, previousUsername, true, () -> {
                         if (isFinishing() || isDestroyed()) return;
                         Toast.makeText(this, displayName + " credentials deleted.", Toast.LENGTH_SHORT).show();
                         finish();
