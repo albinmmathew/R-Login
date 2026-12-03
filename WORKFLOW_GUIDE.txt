@@ -1,0 +1,206 @@
+================================================================================
+R-LOGIN WORKFLOW EXECUTION GUIDE
+Detailed Step-by-Step Architecture & Execution Scenarios
+================================================================================
+
+1. WORKFLOW 1: CLICKING "CONNECT / LOGIN TO WI-FI"
+--------------------------------------------------------------------------------
+Initial Trigger in MainActivity:
+- In MainActivity, the connect button for Wi-Fi is wired up inside the setup() 
+  method.
+- When you click the Wi-Fi Connect button, MainActivity initiates the action by 
+  querying the SQLite database helper (Db) for the credentials saved under the 
+  key "WIFI".
+- If no credentials exist or any field is blank, it immediately shows a Toast 
+  warning ("Setup WIFI credentials first") and halts execution.
+- If credentials exist, MainActivity retrieves the stored username and passes 
+  the encrypted password string to the Crypt class.
+- Crypt communicates with the hardware-backed Android KeyStore, retrieves the 
+  AES-256 master key, decrypts the password using AES/GCM mode, and returns the 
+  plaintext password to MainActivity.
+- MainActivity then makes the call to Net.loginWifi().
+
+Transition to Net:
+- MainActivity invokes Net.loginWifi(context, username, decryptedPassword).
+- Net displays an immediate visual notification to the user ("Connecting to 
+  M-WiFi...").
+- To ensure the app does not freeze or block user interaction, Net immediately 
+  offloads the networking work to a background worker thread managed by a single-
+  thread executor.
+
+Background Execution in Net:
+- On the background thread, Net queries Android's ConnectivityManager to 
+  inspect available network interfaces.
+- It scans all active network capabilities to identify an interface that has 
+  Wi-Fi or Ethernet transport.
+- Check 1 (No Wi-Fi Connection): If no Wi-Fi interface is detected and the device 
+  is running on mobile cellular data, Net aborts early and sets an error message 
+  informing you that Wi-Fi is not connected.
+- Check 2 (Wi-Fi Detected): If a Wi-Fi network interface is present, Net builds 
+  the captive portal gateway address (http://172.16.0.20:8090/login.xml) and 
+  constructs the URL-encoded POST payload containing mode 191, your username, 
+  your password, a current millisecond timestamp, and product type 0.
+- Interface Binding (Critical Step): Instead of letting the operating system route 
+  the request through default mobile data (which Android often defaults to when a 
+  Wi-Fi connection does not yet have internet access), Net calls openConnection() 
+  directly on the Wi-Fi network object. This forces the HTTP request out through 
+  the campus Wi-Fi hardware interface.
+- Net sets an 8-second connection and read timeout, writes the payload bytes to 
+  the gateway's output stream, and reads the gateway's XML response stream.
+
+Response Handling and Return:
+- If the response stream contains the token "LIVE", the login was successful! 
+  Net marks the operation as successful and calls reportNetworkConnectivity on 
+  the ConnectivityManager. This informs Android that internet connectivity is now 
+  live, which prompts the operating system to drop the "Wi-Fi has no internet" 
+  warning exclamation mark.
+- If the response stream contains "LOGIN" or "REJECTED", Net marks it as 
+  "Login rejected" (indicating wrong username or password).
+- If an exception occurs or the gateway cannot be reached within 8 seconds, Net 
+  marks it as "Could not reach gateway 172.16.0.20".
+- Finally, Net posts a message back to Android's Main Looper (the UI thread) to 
+  display a long Toast notification with the final result.
+
+
+2. WORKFLOW 2: CLICKING "CONNECT / OPEN IN FEDENA" (AND MOODLE)
+--------------------------------------------------------------------------------
+Initial Trigger in MainActivity:
+- In MainActivity, the connect button for Fedena is also initialized inside the 
+  setup() method, configured with the site name "FEDENA" and target URL 
+  "https://fedena.rajagiri.edu/". (Moodle follows the identical flow with target 
+  URL "https://lms.rajagiri.edu/login/index.php").
+- When you click the Connect button, MainActivity queries the Db class for the 
+  site's stored credentials.
+- If missing, it alerts you with a Toast.
+- If present, it retrieves the username and decrypts the password via Crypt.dec().
+- Because the site is not "WIFI", MainActivity creates an explicit Android Intent 
+  targeting WebActivity.
+- It bundles four key extras into this Intent:
+    1. "site": The display name ("FEDENA")
+    2. "url": The destination web address ("https://fedena.rajagiri.edu/")
+    3. "user": The plaintext username
+    4. "pass": The decrypted password
+- MainActivity calls startActivity(intent), launching WebActivity onto the screen.
+
+Transition to WebActivity:
+- WebActivity receives the Intent, applies the current theme, sets up the 
+  toolbar title to "FEDENA", and enables back navigation support.
+- It registers an Android back-pressed callback so that pressing the device back 
+  button goes back in the web page history rather than instantly closing the app.
+- It locates the WebView component on screen and configures WebSettings:
+  JavaScript execution is enabled, and DOM storage is enabled so modern portal 
+  frameworks can run properly.
+- It extracts the target URL and credentials from the Intent.
+- It prepares a JavaScript automation script in memory. This script uses modern 
+  DOM queries to look for standard portal input elements: username fields 
+  (such as #user_username or input with name 'username'), password fields 
+  (#user_password or input with name 'password'), and submit buttons (such as 
+  submit buttons or #loginbtn). The script assigns the credential values to 
+  the inputs and calls the click() function on the submit button.
+
+Foreground Browser Execution:
+- WebActivity attaches a custom WebViewClient to monitor page loading events.
+- Inside onPageFinished, WebActivity updates the toolbar subtitle with the page 
+  title.
+- It checks a state tracking boolean named autoLoggedIn:
+    - If autoLoggedIn is false: It marks autoLoggedIn as true and instructs the 
+      WebView to evaluate the automated login JavaScript against the live webpage.
+    - The webpage DOM receives the credentials, fills the form fields, and 
+      triggers the login submission automatically without you needing to type.
+    - By marking autoLoggedIn as true, WebActivity guarantees that when you 
+      subsequently browse between different pages, student profiles, or fee 
+      receipts inside the portal, the script will not re-run or try to re-login.
+- Finally, WebActivity issues the command to load the URL in the WebView.
+
+
+3. WORKFLOW 3: CLICKING "ATTENDANCE REPORT" (FEDENA)
+--------------------------------------------------------------------------------
+Initial Trigger in MainActivity:
+- In MainActivity, the dedicated "Attendance Report" button (r_fedena) has an 
+  independent OnClickListener.
+- When clicked, it queries Db for "FEDENA" credentials.
+- If missing, it alerts you to configure them first.
+- If present, it decrypts the password with Crypt and launches ReportActivity via 
+  an Intent containing the username and decrypted password.
+
+Initialization of ReportActivity:
+- ReportActivity applies the current design theme, configures window insets, 
+  and sets up the UI: a toolbar with back navigation, a progress spinner, a 
+  loading status text, a RecyclerView for subject cards, and a toggle button 
+  group ("With OD" / "Without OD") which is initially disabled/frozen.
+- Hidden Background Engine: In addition to the visible UI, ReportActivity sets up 
+  an invisible, off-screen WebView.
+- JavaScript enabled and DOM storage enabled are set on this hidden WebView.
+- Native Bridge Creation: ReportActivity creates an instance of its inner class 
+  named Bridge and binds it to the WebView using addJavascriptInterface under 
+  the identifier "Bridge". The Bridge contains a method onData(String json) 
+  annotated with @JavascriptInterface, allowing JavaScript executing inside the 
+  webpage to directly call native Java code in Android.
+- Script Preparation: It creates two JavaScript programs in memory:
+    1. loginJs: Fills username/password and clicks submit.
+    2. scrapeJs: Iterates through the attendance tables, dynamically locates 
+       header column indices (accounting for varying layouts for subject code, 
+       hours attended, percentages, and On-Duty / duty leave hours), iterates 
+       through all course rows, calculates total classes held, packages everything 
+       into JSON, and calls window.Bridge.onData(JSON.stringify(data)).
+
+The 3-Stage Navigation State Machine:
+- ReportActivity directs the hidden WebView to load the direct attendance URL:
+  "https://fedena.rajagiri.edu/attendance_reports/consolidated_attendance_report".
+- A custom WebViewClient manages the multi-step navigation cycle in onPageFinished:
+
+  Stage 1 (Automated Login):
+  - Because you are not logged in yet, the Fedena server intercepts the request 
+    and redirects the browser to the login screen.
+  - The WebViewClient detects that the loaded URL contains "login" or ends with 
+    "rajagiri.edu/".
+  - If autoLoggedIn is false, it flags autoLoggedIn as true and injects loginJs.
+  - The hidden browser submits your credentials to Fedena.
+
+  Stage 2 (Redirection to Attendance):
+  - Once authenticated, Fedena loads the user landing dashboard.
+  - The WebViewClient inspects the URL and sees that it does not contain 
+    "attendance_reports".
+  - It immediately instructs the hidden WebView to navigate back to:
+    "https://fedena.rajagiri.edu/attendance_reports/consolidated_attendance_report".
+
+  Stage 3 (Data Extraction):
+  - The consolidated attendance page finishes loading in the background.
+  - The WebViewClient detects that the URL now contains "attendance_reports".
+  - If scraped is false, it flags scraped as true and injects scrapeJs into the 
+    page.
+
+Scraping, Data Transfer & UI Rendering:
+- The JavaScript script scrapes every course row, converts attended numbers and 
+  percentages into structured JSON, and passes the entire payload directly to 
+  window.Bridge.onData(json).
+- Android receives this JSON inside Bridge.onData().
+- Because JavaScript callbacks arrive on a background thread, Bridge immediately 
+  dispatches execution to the Android UI thread using runOnUiThread.
+- The parseAndDisplay() method takes over on the main thread:
+    - It parses the JSON array into a list of SubjectItem model objects.
+    - It hides the progress bar and loading text.
+    - It reveals the RecyclerView.
+    - It initializes ReportAdapter with the subject list and connects it to the 
+      RecyclerView.
+    - It unlocks the "With OD" / "Without OD" toggle group.
+    - When you tap the toggle buttons, ReportAdapter toggles between standard 
+      attendance and duty-leave inclusive attendance, coloring percentages at or 
+      above 75% green and below 75% red.
+
+
+4. HOW MOODLE ASSIGNMENT TRACKER (AssignmentActivity) RELATES
+--------------------------------------------------------------------------------
+- As noted in your request, AssignmentActivity operates on the exact same core 
+  architectural concept as the Attendance Report, with identical flow logic:
+    1. MainActivity decrypts credentials and launches AssignmentActivity.
+    2. AssignmentActivity immediately loads its local SQLite cache (Db) so you see 
+       your assignments and countdowns instantly without waiting.
+    3. In the background, a hidden WebView loads Moodle (lms.rajagiri.edu).
+    4. Stage 1 automates login via JavaScript.
+    5. Stage 2 fetches upcoming events via Moodle's internal AJAX service and 
+       individual course assignment pages.
+    6. A JavaScript Bridge passes the JSON list back to Android.
+    7. Android saves the fresh data into the local SQLite database cache for 
+       offline usage and updates the list, filters, and countdown timers.
+================================================================================

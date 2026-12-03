@@ -4,6 +4,7 @@
 *.aar
 *.dex
 *.class
+output-metadata.json
 
 # Log files
 *.log
@@ -17,6 +18,7 @@
 .gradle/
 /build/
 */build/
+**/release/
 .kotlin/
 
 # Native build outputs
