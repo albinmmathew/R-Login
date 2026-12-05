@@ -86,8 +86,9 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
 
         db = new Db(this);
         db.cleanupOldCompletedAssignments();
-        user = getIntent().getStringExtra("user");
-        pass = getIntent().getStringExtra("pass");
+        String[] creds = db.getDecrypted("LMS");
+        user = creds != null ? creds[0] : "";
+        pass = creds != null ? creds[1] : "";
 
         initViews();
         loadCachedData();
@@ -318,6 +319,20 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
             }
         }
 
+        if (currentFilter == FILTER_COMPLETED) {
+            Collections.sort(filtered, (a, b) -> {
+                if (a.getDueTimestamp() > 0 && b.getDueTimestamp() > 0) {
+                    return Long.compare(b.getDueTimestamp(), a.getDueTimestamp());
+                } else if (a.getDueTimestamp() > 0) {
+                    return -1;
+                } else if (b.getDueTimestamp() > 0) {
+                    return 1;
+                } else {
+                    return a.getTitle().compareToIgnoreCase(b.getTitle());
+                }
+            });
+        }
+
         if (filtered.isEmpty()) {
             recyclerView.setVisibility(View.GONE);
             if (currentFilter == FILTER_COMPLETED) {
@@ -349,9 +364,8 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
 
         Intent intent = new Intent(this, WebActivity.class);
         intent.putExtra("site", "LMS: " + item.getTitle());
+        intent.putExtra("cred_site", "LMS");
         intent.putExtra("url", targetUrl);
-        intent.putExtra("user", user);
-        intent.putExtra("pass", pass);
         startActivity(intent);
     }
 

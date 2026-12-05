@@ -92,6 +92,15 @@ public class Db extends SQLiteOpenHelper {
         return null;
     }
 
+    public String[] getDecrypted(String site) {
+        String[] saved = get(site);
+        if (saved == null || saved[0] == null || saved[0].isEmpty()
+                || saved[1] == null || saved[1].isEmpty()) {
+            return null;
+        }
+        return new String[]{saved[0], Crypt.dec(saved[1])};
+    }
+
     public void deleteCredentials(String site) {
         SQLiteDatabase db = getWritableDatabase();
         db.delete("acc", "site=?", new String[]{site});

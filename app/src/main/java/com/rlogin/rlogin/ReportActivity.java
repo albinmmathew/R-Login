@@ -82,11 +82,12 @@ public class ReportActivity extends AppCompatActivity {
 
         wv.addJavascriptInterface(new Bridge(), "Bridge");
 
-        String user = getIntent().getStringExtra("user");
-        String pass = getIntent().getStringExtra("pass");
+        String[] creds = new Db(this).getDecrypted("FEDENA");
+        String user = creds != null ? creds[0] : "";
+        String pass = creds != null ? creds[1] : "";
 
-        String u = user != null ? user.replace("'", "\\'").replace("\"", "\\\"") : "";
-        String p = pass != null ? pass.replace("'", "\\'").replace("\"", "\\\"") : "";
+        String u = user.replace("'", "\\'").replace("\"", "\\\"");
+        String p = pass.replace("'", "\\'").replace("\"", "\\\"");
 
         String loginJs = "javascript:(function(){" +
                 "var u=document.querySelector('#user_username, input[name=\"user[username]\"], input[name=\"username\"], #username, input[type=\"text\"]');" +

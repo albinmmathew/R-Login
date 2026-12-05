@@ -105,8 +105,9 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
                 : R.layout.activity_course_notes);
 
         db = new Db(this);
-        user = getIntent().getStringExtra("user");
-        pass = getIntent().getStringExtra("pass");
+        String[] creds = db.getDecrypted("LMS");
+        user = creds != null ? creds[0] : "";
+        pass = creds != null ? creds[1] : "";
 
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -534,9 +535,8 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
     private void openInWebActivity(MoodleApiClient.CourseResourceItem item, String targetUrl) {
         Intent i = new Intent(this, WebActivity.class);
         i.putExtra("site", item.filename != null ? item.filename : item.title);
+        i.putExtra("cred_site", "LMS");
         i.putExtra("url", targetUrl);
-        i.putExtra("user", user);
-        i.putExtra("pass", pass);
         startActivity(i);
     }
 

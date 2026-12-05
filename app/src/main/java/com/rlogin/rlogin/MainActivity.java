@@ -166,8 +166,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         Intent i = new Intent(this, targetActivity);
-        i.putExtra("user", saved[0]);
-        i.putExtra("pass", Crypt.dec(saved[1]));
+        i.putExtra("site", site);
         startActivity(i);
     }
 
@@ -205,17 +204,13 @@ public class MainActivity extends AppCompatActivity {
                     return;
                 }
 
-                String u = saved[0];
-                String p = Crypt.dec(saved[1]);
-
                 if (site.equals("WIFI")) {
-                    Net.loginWifi(this, u, p);
+                    Net.loginWifi(this, saved[0], Crypt.dec(saved[1]));
                 } else {
                     Intent i = new Intent(this, WebActivity.class);
                     i.putExtra("site", site);
+                    i.putExtra("cred_site", site);
                     i.putExtra("url", url);
-                    i.putExtra("user", u);
-                    i.putExtra("pass", p);
                     startActivity(i);
                 }
             });

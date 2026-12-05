@@ -73,8 +73,9 @@ public class MarksheetActivity extends AppCompatActivity {
                 ? R.layout.activity_marksheet_brutalist
                 : R.layout.activity_marksheet);
 
-        user = getIntent().getStringExtra("user");
-        pass = getIntent().getStringExtra("pass");
+        String[] creds = new Db(this).getDecrypted("FEDENA");
+        user = creds != null ? creds[0] : "";
+        pass = creds != null ? creds[1] : "";
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
@@ -113,9 +114,8 @@ public class MarksheetActivity extends AppCompatActivity {
         btnOpenPortal.setOnClickListener(v -> {
             Intent i = new Intent(this, WebActivity.class);
             i.putExtra("site", "FEDENA");
+            i.putExtra("cred_site", "FEDENA");
             i.putExtra("url", "https://fedena.rajagiri.edu/");
-            i.putExtra("user", user);
-            i.putExtra("pass", pass);
             startActivity(i);
         });
 
@@ -378,9 +378,8 @@ public class MarksheetActivity extends AppCompatActivity {
                         resetPdfButton();
                         Intent i = new Intent(this, WebActivity.class);
                         i.putExtra("site", "FEDENA PDF");
+                        i.putExtra("cred_site", "FEDENA");
                         i.putExtra("url", currentPdfUrl);
-                        i.putExtra("user", user);
-                        i.putExtra("pass", pass);
                         startActivity(i);
                     });
                     return;

@@ -61,11 +61,22 @@ public class WebActivity extends AppCompatActivity {
         ws.setDomStorageEnabled(true);
 
         currentUrl = getIntent().getStringExtra("url");
-        String user = getIntent().getStringExtra("user");
-        String pass = getIntent().getStringExtra("pass");
+        String credSite = getIntent().getStringExtra("cred_site");
+        if (credSite == null || credSite.isEmpty()) {
+            if (site != null && site.toUpperCase().startsWith("LMS")) {
+                credSite = "LMS";
+            } else if (site != null && site.toUpperCase().startsWith("FEDENA")) {
+                credSite = "FEDENA";
+            } else {
+                credSite = site;
+            }
+        }
+        String[] creds = credSite != null ? new Db(this).getDecrypted(credSite) : null;
+        String user = creds != null ? creds[0] : "";
+        String pass = creds != null ? creds[1] : "";
 
-        String u = user != null ? user.replace("'", "\\'").replace("\"", "\\\"") : "";
-        String p = pass != null ? pass.replace("'", "\\'").replace("\"", "\\\"") : "";
+        String u = user.replace("'", "\\'").replace("\"", "\\\"");
+        String p = pass.replace("'", "\\'").replace("\"", "\\\"");
 
         String js = "javascript:(function(){" +
                 "var u=document.querySelector('#user_username, input[name=\"user[username]\"], input[name=\"username\"], #username, input[type=\"text\"]');" +
