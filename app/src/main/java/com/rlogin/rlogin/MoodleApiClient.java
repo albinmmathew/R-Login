@@ -13,6 +13,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -482,26 +486,7 @@ public class MoodleApiClient {
         Map<Long, Boolean> submissionStatusMap = new HashMap<>();
         if (wsToken != null && !assignIdsToCheck.isEmpty()) {
             if (progress != null) progress.onProgress("Verifying assignment submission status...");
-            for (Long assignId : assignIdsToCheck) {
-                try {
-                    Map<String, String> p = new LinkedHashMap<>();
-                    p.put("wstoken", wsToken);
-                    p.put("wsfunction", "mod_assign_get_submission_status");
-                    p.put("assignid", String.valueOf(assignId));
-                    p.put("moodlewsrestformat", "json");
-                    PortalHttpClient.HttpResponse stResp = PortalHttpClient.get(
-                            PortalHttpClient.buildQueryUrl(REST_URL, p), 10000);
-                    if (stResp.status < 400) {
-                        JSONObject stJson = new JSONObject(stResp.body);
-                        JSONObject lastAttempt = stJson.optJSONObject("lastattempt");
-                        JSONObject submission = lastAttempt != null ? lastAttempt.optJSONObject("submission") : null;
-                        String status = submission != null ? submission.optString("status", "") : "";
-                        if (!status.isEmpty()) {
-                            submissionStatusMap.put(assignId, "submitted".equalsIgnoreCase(status));
-                        }
-                    }
-                } catch (Exception ignored) {}
-            }
+            submissionStatusMap.putAll(fetchSubmissionStatusesBatch(wsToken, assignIdsToCheck));
         }
 
         JSONArray output = new JSONArray();
@@ -574,10 +559,13 @@ public class MoodleApiClient {
                                     courseObj.optString("shortname", "General Course"));
                             JSONArray assigns = courseObj.optJSONArray("assignments");
                             if (assigns == null) continue;
+                            List<JSONObject> pendingWsItems = new ArrayList<>();
+                            List<Long> pendingWsIds = new ArrayList<>();
                             for (int j = 0; j < assigns.length(); j++) {
                                 JSONObject a = assigns.optJSONObject(j);
                                 if (a == null) continue;
-                                String assignId = String.valueOf(a.optLong("id", 0));
+                                long rawId = a.optLong("id", 0);
+                                String assignId = String.valueOf(rawId);
                                 long cmid = a.optLong("cmid", 0);
                                 long dueDate = a.optLong("duedate", 0);
                                 if (dueDate > 0 && dueDate < fromSec) continue; // skip very old past assignments
@@ -585,9 +573,9 @@ public class MoodleApiClient {
                                     continue;
                                 }
                                 seenIds.add(assignId);
-                                boolean isSub = fetchSubmissionStatus(wsToken, a.optLong("id", 0));
                                 JSONObject item = new JSONObject();
                                 item.put("id", assignId);
+                                item.put("rawAssignId", rawId);
                                 item.put("title", a.optString("name", "Assignment"));
                                 item.put("courseName", courseName);
                                 item.put("dueTimestamp", dueDate);
@@ -598,8 +586,20 @@ public class MoodleApiClient {
                                         ? (BASE_URL + "/mod/assign/view.php?id=" + cmid)
                                         : (BASE_URL + "/my/"));
                                 item.put("activityType", "assign");
-                                item.put("isSubmitted", isSub);
-                                output.put(item);
+                                item.put("isSubmitted", false);
+                                pendingWsItems.add(item);
+                                if (rawId > 0) pendingWsIds.add(rawId);
+                            }
+                            if (!pendingWsItems.isEmpty()) {
+                                Map<Long, Boolean> wsStatusMap = fetchSubmissionStatusesBatch(wsToken, pendingWsIds);
+                                for (JSONObject item : pendingWsItems) {
+                                    long rawId = item.optLong("rawAssignId", 0);
+                                    item.remove("rawAssignId");
+                                    if (Boolean.TRUE.equals(wsStatusMap.get(rawId))) {
+                                        item.put("isSubmitted", true);
+                                    }
+                                    output.put(item);
+                                }
                             }
                         }
                     }
@@ -610,8 +610,32 @@ public class MoodleApiClient {
         return output.toString();
     }
 
-    private static boolean fetchSubmissionStatus(String wsToken, long assignId) {
-        if (wsToken == null || assignId <= 0) return false;
+    private static Map<Long, Boolean> fetchSubmissionStatusesBatch(String wsToken, List<Long> assignIds) {
+        Map<Long, Boolean> results = new ConcurrentHashMap<>();
+        if (wsToken == null || assignIds == null || assignIds.isEmpty()) return results;
+
+        int poolSize = Math.min(4, assignIds.size());
+        ExecutorService pool = Executors.newFixedThreadPool(poolSize);
+        for (Long assignId : assignIds) {
+            if (assignId == null || assignId <= 0) continue;
+            pool.execute(() -> {
+                Boolean sub = fetchSubmissionStatus(wsToken, assignId);
+                if (sub != null) {
+                    results.put(assignId, sub);
+                }
+            });
+        }
+        pool.shutdown();
+        try {
+            pool.awaitTermination(15, TimeUnit.SECONDS);
+        } catch (InterruptedException ignored) {
+            Thread.currentThread().interrupt();
+        }
+        return results;
+    }
+
+    private static Boolean fetchSubmissionStatus(String wsToken, long assignId) {
+        if (wsToken == null || assignId <= 0) return null;
         try {
             Map<String, String> p = new LinkedHashMap<>();
             p.put("wstoken", wsToken);
@@ -625,10 +649,12 @@ public class MoodleApiClient {
                 JSONObject lastAttempt = stJson.optJSONObject("lastattempt");
                 JSONObject submission = lastAttempt != null ? lastAttempt.optJSONObject("submission") : null;
                 String status = submission != null ? submission.optString("status", "") : "";
-                return "submitted".equalsIgnoreCase(status);
+                if (!status.isEmpty()) {
+                    return "submitted".equalsIgnoreCase(status);
+                }
             }
         } catch (Exception ignored) {}
-        return false;
+        return null;
     }
 
     private static String ensureMoodleSessionKey(
