@@ -6,15 +6,7 @@ This document tracks upcoming plans, enhancements, and prioritized features for 
 
 ## Pending Features (Prioritized Order)
 
-### 1. Moodle LMS Assignments Tracker Polish & In-App Security
-- **Objective:** Refine assignment list ordering and harden inter-activity credential passing.
-- **Planned Changes:**
-  - **Descending Sort for Completed Tab:** In the Completed tab, sort items in descending order so the most recently completed or latest deadline items appear at the top instead of the bottom.
-  - **Intent Credential Hardening:** Eliminate passing decrypted passwords via `Intent.putExtra("pass", Crypt.dec(...))`. Instead, pass only the service key (`"LMS"`, `"FEDENA"`), and let `AssignmentActivity`, `ReportActivity`, and `WebActivity` fetch and decrypt credentials locally inside their own process memory right before authentication.
-
----
-
-### 2. Modernization & Architecture Upgrades
+### 1. Modernization & Architecture Upgrades
 - **Objective:** Clean up technical debt and migrate to modern Android Jetpack standards.
 - **Planned Changes:**
   - **SQLiteOpenHelper to Room:** Migrate `Db.java` to Android Room for compile-time verified database operations.
@@ -24,6 +16,10 @@ This document tracks upcoming plans, enhancements, and prioritized features for 
 ---
 
 ## Completed Features
+
+### Feature: Moodle LMS Assignments Tracker Polish & In-App Security
+- **Implemented in:** Upcoming Release (v3.1.0)
+- **Summary:** Added descending sort for the Completed tab (latest due dates at the top) and hardened inter-activity credential passing via `Db.getDecrypted(site)` so decrypted passwords are never passed through `Intent` extras.
 
 ### Feature: Quick Settings Tile, 1×1 Home Screen Widget & Silent Error Feedback
 - **Implemented in:** Version 3.0.0
