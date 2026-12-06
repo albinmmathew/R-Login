@@ -189,8 +189,7 @@ public class MoodleApiClient {
         siteParams.put("wstoken", token);
         siteParams.put("wsfunction", "core_webservice_get_site_info");
         siteParams.put("moodlewsrestformat", "json");
-        String siteUrl = PortalHttpClient.buildQueryUrl(REST_URL, siteParams);
-        PortalHttpClient.HttpResponse siteResp = PortalHttpClient.get(siteUrl, 15000);
+        PortalHttpClient.HttpResponse siteResp = PortalHttpClient.postForm(REST_URL, siteParams, null, 15000);
         if (siteResp.status >= 400) {
             throw new IOException("Failed to fetch LMS user info (HTTP " + siteResp.status + ").");
         }
@@ -217,8 +216,7 @@ public class MoodleApiClient {
         courseParams.put("wsfunction", "core_enrol_get_users_courses");
         courseParams.put("userid", String.valueOf(userId));
         courseParams.put("moodlewsrestformat", "json");
-        String coursesUrl = PortalHttpClient.buildQueryUrl(REST_URL, courseParams);
-        PortalHttpClient.HttpResponse coursesResp = PortalHttpClient.get(coursesUrl, 15000);
+        PortalHttpClient.HttpResponse coursesResp = PortalHttpClient.postForm(REST_URL, courseParams, null, 15000);
         if (coursesResp.status >= 400) {
             throw new IOException("Failed to fetch courses (HTTP " + coursesResp.status + ").");
         }
@@ -273,8 +271,7 @@ public class MoodleApiClient {
         params.put("courseid", String.valueOf(courseId));
         params.put("moodlewsrestformat", "json");
 
-        String url = PortalHttpClient.buildQueryUrl(REST_URL, params);
-        PortalHttpClient.HttpResponse resp = PortalHttpClient.get(url, 20000);
+        PortalHttpClient.HttpResponse resp = PortalHttpClient.postForm(REST_URL, params, null, 20000);
         if (resp.status >= 400) {
             throw new IOException("Failed to load course contents (HTTP " + resp.status + ").");
         }
@@ -502,6 +499,7 @@ public class MoodleApiClient {
                     || actionName.toLowerCase(Locale.ROOT).contains("view");
 
             String modname = ev.optString("modulename", "assign");
+            if (modname.isEmpty()) modname = "assign";
             long instanceId = ev.optLong("instance", -1);
             if ("assign".equals(modname) && instanceId >= 0 && submissionStatusMap.containsKey(instanceId)) {
                 isCompleted = Boolean.TRUE.equals(submissionStatusMap.get(instanceId));
@@ -511,7 +509,7 @@ public class MoodleApiClient {
             if (actionUrl.isEmpty()) actionUrl = ev.optString("url", "");
 
             String itemId = instanceId > 0 ? String.valueOf(instanceId) : String.valueOf(ev.optLong("id", i));
-            seenIds.add(itemId);
+            seenIds.add(modname + ":" + itemId);
 
             String title = ev.optString("activityname", "");
             if (title.isEmpty()) title = ev.optString("name", "Assignment Task");
@@ -546,8 +544,7 @@ public class MoodleApiClient {
                 aParams.put("wstoken", wsToken);
                 aParams.put("wsfunction", "mod_assign_get_assignments");
                 aParams.put("moodlewsrestformat", "json");
-                PortalHttpClient.HttpResponse aResp = PortalHttpClient.get(
-                        PortalHttpClient.buildQueryUrl(REST_URL, aParams), 12000);
+                PortalHttpClient.HttpResponse aResp = PortalHttpClient.postForm(REST_URL, aParams, null, 12000);
                 if (aResp.status < 400) {
                     JSONObject aJson = new JSONObject(aResp.body);
                     JSONArray coursesArr = aJson.optJSONArray("courses");
@@ -569,10 +566,11 @@ public class MoodleApiClient {
                                 long cmid = a.optLong("cmid", 0);
                                 long dueDate = a.optLong("duedate", 0);
                                 if (dueDate > 0 && dueDate < fromSec) continue; // skip very old past assignments
-                                if (seenIds.contains(assignId) || (cmid > 0 && seenIds.contains(String.valueOf(cmid)))) {
+                                if (seenIds.contains("assign:" + assignId)
+                                        || (cmid > 0 && seenIds.contains("assign:" + cmid))) {
                                     continue;
                                 }
-                                seenIds.add(assignId);
+                                seenIds.add("assign:" + assignId);
                                 JSONObject item = new JSONObject();
                                 item.put("id", assignId);
                                 item.put("rawAssignId", rawId);
@@ -627,8 +625,11 @@ public class MoodleApiClient {
         }
         pool.shutdown();
         try {
-            pool.awaitTermination(15, TimeUnit.SECONDS);
+            if (!pool.awaitTermination(15, TimeUnit.SECONDS)) {
+                pool.shutdownNow();
+            }
         } catch (InterruptedException ignored) {
+            pool.shutdownNow();
             Thread.currentThread().interrupt();
         }
         return results;
@@ -642,8 +643,7 @@ public class MoodleApiClient {
             p.put("wsfunction", "mod_assign_get_submission_status");
             p.put("assignid", String.valueOf(assignId));
             p.put("moodlewsrestformat", "json");
-            PortalHttpClient.HttpResponse stResp = PortalHttpClient.get(
-                    PortalHttpClient.buildQueryUrl(REST_URL, p), 10000);
+            PortalHttpClient.HttpResponse stResp = PortalHttpClient.postForm(REST_URL, p, null, 10000);
             if (stResp.status < 400) {
                 JSONObject stJson = new JSONObject(stResp.body);
                 JSONObject lastAttempt = stJson.optJSONObject("lastattempt");

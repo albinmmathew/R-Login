@@ -24,8 +24,20 @@ public class PortalHttpClient {
     public static final String DEFAULT_USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36";
 
-    // host -> (cookieName -> cookieValue)
-    private static final Map<String, Map<String, String>> COOKIE_JAR = new ConcurrentHashMap<>();
+    private static final int MAX_RESPONSE_BYTES = 8 * 1024 * 1024; // 8 MB safety limit
+
+    private static class CookieEntry {
+        final String value;
+        final boolean secure;
+
+        CookieEntry(String value, boolean secure) {
+            this.value = value;
+            this.secure = secure;
+        }
+    }
+
+    // host -> (cookieName -> CookieEntry)
+    private static final Map<String, Map<String, CookieEntry>> COOKIE_JAR = new ConcurrentHashMap<>();
 
     public static class HttpResponse {
         public final int status;
@@ -61,12 +73,15 @@ public class PortalHttpClient {
     public static synchronized String getCookieHeader(String urlStr) {
         String host = extractHost(urlStr);
         if (host == null) return "";
-        Map<String, String> cookies = COOKIE_JAR.get(host.toLowerCase());
+        boolean isHttps = urlStr != null && urlStr.trim().toLowerCase(java.util.Locale.ROOT).startsWith("https://");
+        Map<String, CookieEntry> cookies = COOKIE_JAR.get(host.toLowerCase());
         if (cookies == null || cookies.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
-        for (Map.Entry<String, String> e : cookies.entrySet()) {
+        for (Map.Entry<String, CookieEntry> e : cookies.entrySet()) {
+            CookieEntry entry = e.getValue();
+            if (entry.secure && !isHttps) continue;
             if (sb.length() > 0) sb.append("; ");
-            sb.append(e.getKey()).append("=").append(e.getValue());
+            sb.append(e.getKey()).append("=").append(entry.value);
         }
         return sb.toString();
     }
@@ -75,18 +90,25 @@ public class PortalHttpClient {
         if (setCookieHeaders == null || setCookieHeaders.isEmpty()) return;
         String host = extractHost(urlStr);
         if (host == null) return;
-        Map<String, String> hostMap = COOKIE_JAR.computeIfAbsent(
+        Map<String, CookieEntry> hostMap = COOKIE_JAR.computeIfAbsent(
                 host.toLowerCase(), k -> new ConcurrentHashMap<>());
         for (String header : setCookieHeaders) {
             if (header == null) continue;
-            int semi = header.indexOf(';');
-            String pair = (semi >= 0 ? header.substring(0, semi) : header).trim();
+            String[] segments = header.split(";");
+            String pair = segments[0].trim();
+            boolean secure = false;
+            for (int i = 1; i < segments.length; i++) {
+                if ("secure".equalsIgnoreCase(segments[i].trim())) {
+                    secure = true;
+                    break;
+                }
+            }
             int eq = pair.indexOf('=');
             if (eq > 0) {
                 String name = pair.substring(0, eq).trim();
                 String value = pair.substring(eq + 1).trim();
                 if (!name.isEmpty()) {
-                    hostMap.put(name, value);
+                    hostMap.put(name, new CookieEntry(value, secure));
                 }
             }
         }
@@ -249,12 +271,104 @@ public class PortalHttpClient {
         return baseUrl.contains("?") ? baseUrl + "&" + qs : baseUrl + "?" + qs;
     }
 
+    /**
+     * Checks that urlStr uses an HTTP or HTTPS scheme (rejects file://, content://, javascript:, etc.).
+     */
+    public static boolean isHttpOrHttpsUrl(String urlStr) {
+        if (urlStr == null || urlStr.trim().isEmpty()) return false;
+        try {
+            URI uri = URI.create(urlStr.trim());
+            String scheme = uri.getScheme();
+            return "https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Verifies that urlStr uses HTTPS and matches the expected portal host for siteKey.
+     */
+    public static boolean isTrustedPortalUrl(String urlStr, String siteKey) {
+        if (urlStr == null || urlStr.trim().isEmpty() || siteKey == null) return false;
+        try {
+            URI uri = URI.create(urlStr.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme())) return false;
+            String host = uri.getHost();
+            if (host == null) return false;
+            if ("FEDENA".equalsIgnoreCase(siteKey)) {
+                return "fedena.rajagiri.edu".equalsIgnoreCase(host);
+            }
+            if ("LMS".equalsIgnoreCase(siteKey) || "MOODLE".equalsIgnoreCase(siteKey)) {
+                return "lms.rajagiri.edu".equalsIgnoreCase(host);
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * Escapes a string safely for embedding inside a single-quoted JavaScript string literal.
+     */
+    public static String escapeJsString(String raw) {
+        if (raw == null) return "";
+        StringBuilder sb = new StringBuilder(raw.length() + 8);
+        for (int i = 0; i < raw.length(); i++) {
+            char ch = raw.charAt(i);
+            switch (ch) {
+                case '\\': sb.append("\\\\"); break;
+                case '\'': sb.append("\\'"); break;
+                case '"': sb.append("\\\""); break;
+                case '\n': sb.append("\\n"); break;
+                case '\r': sb.append("\\r"); break;
+                case '\t': sb.append("\\t"); break;
+                case '<': sb.append("\\u003C"); break;
+                case '>': sb.append("\\u003E"); break;
+                case '\u2028': sb.append("\\u2028"); break;
+                case '\u2029': sb.append("\\u2029"); break;
+                default: sb.append(ch); break;
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * Builds the WebView auto-login JavaScript snippet with safely escaped credentials.
+     */
+    public static String buildPortalLoginJs(String username, String password, String onInvalidFedenaBridgeMethod) {
+        String u = escapeJsString(username);
+        String p = escapeJsString(password);
+        String invalidCheck = (onInvalidFedenaBridgeMethod != null && !onInvalidFedenaBridgeMethod.isEmpty())
+                ? "var body = document.body ? document.body.innerHTML : '';"
+                + "if(body.indexOf('Invalid username or password') > -1){"
+                + "  if(window.Bridge && window.Bridge." + onInvalidFedenaBridgeMethod + ") window.Bridge." + onInvalidFedenaBridgeMethod + "('Invalid Fedena username or password.');"
+                + "  return;"
+                + "}"
+                : "";
+        return "javascript:(function(){"
+                + invalidCheck
+                + "var u=document.querySelector('#user_username, input[name=\"user[username]\"], input[name=\"username\"], #username, input[type=\"text\"]');"
+                + "var p=document.querySelector('#user_password, input[name=\"user[password]\"], input[name=\"password\"], #password, input[type=\"password\"]');"
+                + "var s=document.querySelector('input[type=\"submit\"], button[type=\"submit\"], input[name=\"commit\"], #loginbtn');"
+                + "if(u && p && s){"
+                + "  u.value='" + u + "';"
+                + "  p.value='" + p + "';"
+                + "  s.click();"
+                + "}"
+                + "})();";
+    }
+
     private static String readStreamAsUtf8(InputStream is) throws IOException {
         if (is == null) return "";
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         byte[] chunk = new byte[4096];
+        int totalRead = 0;
         int read;
         while ((read = is.read(chunk)) != -1) {
+            totalRead += read;
+            if (totalRead > MAX_RESPONSE_BYTES) {
+                throw new IOException("Portal response exceeded maximum size limit.");
+            }
             buffer.write(chunk, 0, read);
         }
         return new String(buffer.toByteArray(), StandardCharsets.UTF_8);
