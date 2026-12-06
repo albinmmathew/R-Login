@@ -156,4 +156,48 @@ public class FedenaHtmlParserTest {
         assertEquals("16-11-2026", data.dayGroups.get(1).date);
         assertEquals("MCA401", AbsenteeTimetableParser.abbreviateCourse("MCA401 Parallel Computing"));
     }
+
+    @Test
+    public void portalHttpClient_securityHelpersValidateHostsAndEscapeJs() {
+        assertTrue(PortalHttpClient.isTrustedPortalUrl("https://fedena.rajagiri.edu/user/login", "FEDENA"));
+        assertTrue(PortalHttpClient.isTrustedPortalUrl("https://lms.rajagiri.edu/login/index.php", "LMS"));
+        assertFalse(PortalHttpClient.isTrustedPortalUrl("http://fedena.rajagiri.edu/user/login", "FEDENA"));
+        assertFalse(PortalHttpClient.isTrustedPortalUrl("https://evil.example/login?next=fedena.rajagiri.edu", "FEDENA"));
+        assertFalse(PortalHttpClient.isTrustedPortalUrl("https://fedena.rajagiri.edu.evil.com/", "FEDENA"));
+        assertFalse(PortalHttpClient.isTrustedPortalUrl("https://fedena.rajagiri.edu/", "LMS"));
+
+        assertTrue(PortalHttpClient.isHttpOrHttpsUrl("https://fedena.rajagiri.edu/"));
+        assertTrue(PortalHttpClient.isHttpOrHttpsUrl("http://172.16.0.20:8090/login.xml"));
+        assertFalse(PortalHttpClient.isHttpOrHttpsUrl("file:///etc/passwd"));
+        assertFalse(PortalHttpClient.isHttpOrHttpsUrl("javascript:alert(1)"));
+
+        String dangerous = "p@ss\\';alert(1);//\n</script>";
+        String escaped = PortalHttpClient.escapeJsString(dangerous);
+        assertEquals("p@ss\\\\\\';alert(1);//\\n\\u003C/script\\u003E", escaped);
+
+        String fedenaJs = PortalHttpClient.buildPortalLoginJs("u1", dangerous, "onError");
+        assertTrue(fedenaJs.contains("window.Bridge.onError"));
+        assertTrue(fedenaJs.contains(escaped));
+
+        String plainJs = PortalHttpClient.buildPortalLoginJs("u1", "pw", null);
+        assertFalse(plainJs.contains("Invalid username or password"));
+    }
+
+    @Test
+    public void gitHubUpdater_validatesReleaseAssetOriginsStrictly() {
+        assertTrue(GitHubUpdater.isTrustedReleaseApkUrl(
+                "https://github.com/albinmmathew/R-Login/releases/download/v3.1.0/rlogin-v3.1.0.apk"));
+        assertTrue(GitHubUpdater.isTrustedReleaseApkUrl(
+                "https://objects.githubusercontent.com/github-production-release-asset-2e65be/rlogin-v3.1.0.apk"));
+        assertTrue(GitHubUpdater.isTrustedReleaseApkUrl(
+                "https://release-assets.githubusercontent.com/assets/rlogin-v3.1.0.apk"));
+
+        assertFalse(GitHubUpdater.isTrustedReleaseApkUrl(null));
+        assertFalse(GitHubUpdater.isTrustedReleaseApkUrl(
+                "http://github.com/albinmmathew/R-Login/releases/download/v3.1.0/app.apk"));
+        assertFalse(GitHubUpdater.isTrustedReleaseApkUrl(
+                "https://github.com/attacker/R-Login/releases/download/v3.1.0/evil.apk"));
+        assertFalse(GitHubUpdater.isTrustedReleaseApkUrl(
+                "https://evil.example.com/rlogin-v3.1.0.apk"));
+    }
 }
