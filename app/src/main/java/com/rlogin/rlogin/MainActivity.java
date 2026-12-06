@@ -50,7 +50,7 @@ public class MainActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayShowTitleEnabled(false);
         }
 
-        db = new Db(this);
+        db = Db.getInstance(this);
         db.syncInstalledRelease(BuildConfig.VERSION_NAME, null);
 
         setup("WIFI", R.id.status_wifi, R.id.btn_edit_wifi, R.id.c_wifi, null);
@@ -84,6 +84,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Initialize and bind auto-login toggle
         WifiAutoConnectManager.init(this);
+        QuickLoginWidgetProvider.refreshExistingWidgets(this);
         switchAutoWifi = findViewById(R.id.switch_auto_wifi);
         if (switchAutoWifi != null) {
             switchAutoWifi.setChecked(WifiAutoConnectManager.isAutoLoginEnabled(this));
@@ -170,6 +171,12 @@ public class MainActivity extends AppCompatActivity {
             redirectToSetup(site);
             return;
         }
+        String[] decrypted = db.getDecrypted(site);
+        if (decrypted == null) {
+            Toast.makeText(this, "Saved " + site + " key unavailable. Please re-save credentials.", Toast.LENGTH_LONG).show();
+            redirectToSetup(site);
+            return;
+        }
         Intent i = new Intent(this, targetActivity);
         i.putExtra("site", site);
         startActivity(i);
@@ -210,8 +217,19 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 if (site.equals("WIFI")) {
-                    Net.loginWifi(this, saved[0], Crypt.dec(saved[1]));
+                    String[] creds = db.getDecrypted("WIFI");
+                    if (creds == null) {
+                        Toast.makeText(this, "Saved Wi-Fi key unavailable. Please re-save credentials.", Toast.LENGTH_LONG).show();
+                        redirectToSetup("WIFI");
+                        return;
+                    }
+                    Net.loginWifi(this, creds[0], creds[1]);
                 } else {
+                    if (db.getDecrypted(site) == null) {
+                        Toast.makeText(this, "Saved " + site + " key unavailable. Please re-save credentials.", Toast.LENGTH_LONG).show();
+                        redirectToSetup(site);
+                        return;
+                    }
                     Intent i = new Intent(this, WebActivity.class);
                     i.putExtra("site", site);
                     i.putExtra("cred_site", site);

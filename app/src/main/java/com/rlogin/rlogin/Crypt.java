@@ -35,24 +35,22 @@ public class Crypt {
             byte[] enc = c.doFinal(plain.getBytes("UTF-8"));
             return Base64.encodeToString(iv, Base64.NO_WRAP) + ":" + Base64.encodeToString(enc, Base64.NO_WRAP);
         } catch (Exception e) {
-            e.printStackTrace();
-            return plain; // fallback
+            return null;
         }
     }
     
     public static String dec(String encStr) {
-        if (encStr == null) return null;
+        if (encStr == null || encStr.isEmpty()) return null;
         try {
             String[] parts = encStr.split(":");
-            if (parts.length != 2) return encStr;
+            if (parts.length != 2) return null;
             byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
             byte[] enc = Base64.decode(parts[1], Base64.NO_WRAP);
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             c.init(Cipher.DECRYPT_MODE, getKey(), new GCMParameterSpec(128, iv));
             return new String(c.doFinal(enc), "UTF-8");
         } catch (Exception e) {
-            e.printStackTrace();
-            return encStr; // fallback
+            return null;
         }
     }
 }

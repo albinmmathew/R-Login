@@ -4,6 +4,7 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
@@ -36,6 +37,7 @@ public class EditActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         ThemeManager.applyTheme(this);
         super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
 
         boolean isDark = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
@@ -96,7 +98,7 @@ public class EditActivity extends AppCompatActivity {
             btnLockedBack.setOnClickListener(v -> finish());
         }
 
-        db = new Db(this);
+        db = Db.getInstance(this);
         String[] saved = db.get(displayName);
         if (saved != null && saved[0] != null && !saved[0].isEmpty()
                 && saved[1] != null && !saved[1].isEmpty()) {
@@ -127,7 +129,14 @@ public class EditActivity extends AppCompatActivity {
         if (cardForm != null) cardForm.setVisibility(View.VISIBLE);
         if (savedCreds != null) {
             uBox.setText(savedCreds[0]);
-            pBox.setText(Crypt.dec(savedCreds[1]));
+            String decrypted = Crypt.dec(savedCreds[1]);
+            if (decrypted == null) {
+                pBox.setText("");
+                pBox.setHint("Re-enter password (key unavailable)");
+                Toast.makeText(this, "Saved encryption key unavailable. Please re-enter and save your password.", Toast.LENGTH_LONG).show();
+            } else {
+                pBox.setText(decrypted);
+            }
             if (txtExistingHint != null) txtExistingHint.setVisibility(View.VISIBLE);
             if (dBtn != null) dBtn.setVisibility(View.VISIBLE);
             sBtn.setText(ThemeManager.isBrutalist(this) ? "UPDATE CREDENTIALS →" : "Update Credentials");
@@ -174,10 +183,16 @@ public class EditActivity extends AppCompatActivity {
             return;
         }
 
+        String encryptedPass = Crypt.enc(p);
+        if (encryptedPass == null) {
+            Toast.makeText(this, "Secure storage error: unable to encrypt credentials.", Toast.LENGTH_LONG).show();
+            return;
+        }
+
         sBtn.setEnabled(false);
         if (dBtn != null) dBtn.setEnabled(false);
 
-        db.save(displayName, u, Crypt.enc(p));
+        db.save(displayName, u, encryptedPass);
         String logoutUser = (previousUsername != null && !previousUsername.isEmpty()) ? previousUsername : u;
         boolean usernameChanged = previousUsername != null
                 && !previousUsername.isEmpty()

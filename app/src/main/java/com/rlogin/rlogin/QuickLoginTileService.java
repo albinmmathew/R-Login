@@ -33,7 +33,7 @@ public class QuickLoginTileService extends TileService {
         }
 
         // Step 2: Check credentials
-        Db db = new Db(this);
+        Db db = Db.getInstance(this);
         String[] saved = db.get("WIFI");
         if (saved == null || saved[0] == null || saved[0].trim().isEmpty() || saved[1] == null || saved[1].trim().isEmpty()) {
             StatusNotifier.notifyError(this, "No credentials saved");
@@ -46,6 +46,19 @@ public class QuickLoginTileService extends TileService {
             return;
         }
 
+        String user = saved[0];
+        String pass = Crypt.dec(saved[1]);
+        if (pass == null || pass.isEmpty()) {
+            StatusNotifier.notifyError(this, "Saved Wi-Fi key unavailable. Open R-Login to re-save credentials.");
+            tile.setState(Tile.STATE_INACTIVE);
+            tile.setLabel("Campus Wi-Fi");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.setSubtitle("Re-save creds");
+            }
+            tile.updateTile();
+            return;
+        }
+
         // Step 3: Set visual state to "Connecting..."
         tile.setState(Tile.STATE_ACTIVE);
         tile.setLabel("Connecting...");
@@ -53,9 +66,6 @@ public class QuickLoginTileService extends TileService {
             tile.setSubtitle("Connecting...");
         }
         tile.updateTile();
-
-        String user = saved[0];
-        String pass = Crypt.dec(saved[1]);
 
         // Step 4: Login
         Net.loginWifi(this, user, pass, false, (success, message) -> {

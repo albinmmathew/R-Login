@@ -7,8 +7,21 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 public class Db extends SQLiteOpenHelper {
+    private static volatile Db instance;
+
+    public static Db getInstance(Context context) {
+        if (instance == null) {
+            synchronized (Db.class) {
+                if (instance == null) {
+                    instance = new Db(context.getApplicationContext());
+                }
+            }
+        }
+        return instance;
+    }
+
     public Db(Context context) {
-        super(context, "app.db", null, 5);
+        super(context.getApplicationContext(), "app.db", null, 5);
     }
     
     @Override
@@ -98,7 +111,11 @@ public class Db extends SQLiteOpenHelper {
                 || saved[1] == null || saved[1].isEmpty()) {
             return null;
         }
-        return new String[]{saved[0], Crypt.dec(saved[1])};
+        String decrypted = Crypt.dec(saved[1]);
+        if (decrypted == null || decrypted.isEmpty()) {
+            return null;
+        }
+        return new String[]{saved[0], decrypted};
     }
 
     public void deleteCredentials(String site) {
