@@ -17,29 +17,11 @@
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            app:title="ABSENTEE TIMETABLE"
+            app:title="ABSENCE LOG"
             app:titleTextAppearance="@style/TextAppearance.Material3.TitleMedium"
             app:titleTextColor="@color/neo_ink"
             app:navigationIcon="@drawable/ic_arrow_back"
-            app:navigationIconTint="@color/neo_ink">
-
-            <Button
-                android:id="@+id/btn_sync"
-                android:layout_width="wrap_content"
-                android:layout_height="38dp"
-                android:layout_gravity="end"
-                android:layout_marginEnd="12dp"
-                android:background="@drawable/bg_neo_btn_secondary"
-                app:backgroundTint="@null"
-                android:stateListAnimator="@null"
-                android:fontFamily="sans-serif-black"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:text="SYNC"
-                android:textColor="@color/neo_ink"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </com.google.android.material.appbar.MaterialToolbar>
+            app:navigationIconTint="@color/neo_ink" />
     </LinearLayout>
 
     <!-- Controls Bar -->
@@ -163,7 +145,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-black"
-                android:text="UNABLE TO LOAD ABSENTEE TIMETABLE"
+                android:text="UNABLE TO LOAD ABSENCE LOG"
                 android:textColor="@color/neo_ink"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -346,7 +328,7 @@
                 android:padding="28dp"
                 android:fontFamily="monospace"
                 android:gravity="center"
-                android:text="NO ABSENTEE HOURS RECORDED."
+                android:text="NO MISSED HOURS RECORDED."
                 android:textColor="@color/neo_muted"
                 android:textSize="12sp"
                 android:textStyle="bold"

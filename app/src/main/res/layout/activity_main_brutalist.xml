@@ -371,7 +371,7 @@
                             android:stateListAnimator="@null"
                             android:fontFamily="sans-serif-black"
                             android:letterSpacing="0.03"
-                            android:text="TIMETABLE"
+                            android:text="ABSENCES"
                             android:textColor="@color/neo_ink"
                             android:textSize="12sp"
                             android:textStyle="bold" />

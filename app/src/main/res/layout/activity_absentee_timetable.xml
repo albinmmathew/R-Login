@@ -12,22 +12,10 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorPrimary"
-        app:title="Absentee Timetable"
+        app:title="Absence Log"
         app:titleTextColor="?attr/colorOnPrimary"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:navigationIconTint="?attr/colorOnPrimary">
-
-        <Button
-            android:id="@+id/btn_sync"
-            style="?attr/materialButtonOutlinedStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="end"
-            android:layout_marginEnd="8dp"
-            android:text="Sync"
-            android:textColor="?attr/colorOnPrimary"
-            app:strokeColor="?attr/colorOnPrimary" />
-    </com.google.android.material.appbar.MaterialToolbar>
+        app:navigationIconTint="?attr/colorOnPrimary" />
 
     <!-- Controls Bar: Day Strip / Matrix Toggle + Course Filter -->
     <LinearLayout
@@ -135,7 +123,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Unable to Load Absentee Timetable"
+                android:text="Unable to Load Absence Log"
                 android:textSize="16sp"
                 android:textStyle="bold" />
 
@@ -292,7 +280,7 @@
                 android:layout_height="wrap_content"
                 android:padding="28dp"
                 android:gravity="center"
-                android:text="No absentee hours recorded."
+                android:text="No missed hours recorded."
                 android:textSize="14sp"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
