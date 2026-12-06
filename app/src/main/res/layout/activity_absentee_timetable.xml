@@ -309,14 +309,15 @@
                 android:id="@+id/scroll_matrix"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:fillViewport="true"
                 android:visibility="gone"
                 android:scrollbars="horizontal">
 
                 <TableLayout
                     android:id="@+id/table_matrix"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:stretchColumns="0" />
+                    android:stretchColumns="*" />
             </HorizontalScrollView>
 
         </LinearLayout>

@@ -475,25 +475,30 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
         tableMatrix.removeAllViews();
         boolean isBrutalist = ThemeManager.isBrutalist(this);
         float density = getResources().getDisplayMetrics().density;
-        int padH = (int) (10 * density);
+        boolean compactFit = slots.size() <= 8;
+        tableMatrix.setShrinkAllColumns(compactFit);
+        tableMatrix.setStretchAllColumns(true);
+
+        int padH = (int) ((compactFit ? 3 : 8) * density);
         int padV = (int) (8 * density);
 
         // Header Row
         TableRow headerRow = new TableRow(this);
-        headerRow.addView(makeMatrixCell("DATE", null, true, false, false, isBrutalist, padH, padV, density));
+        headerRow.addView(makeMatrixCell("DATE", null, true, false, false, isBrutalist, compactFit, padH, padV, density));
         for (AbsenteeTimetableParser.HourSlot slot : slots) {
             int dash = slot.timing.indexOf('-');
             String start = dash > 0 ? slot.timing.substring(0, dash).trim() : slot.timing;
             headerRow.addView(makeMatrixCell(slot.label + "\n" + start, null, true, false, false,
-                    isBrutalist, padH, padV, density));
+                    isBrutalist, compactFit, padH, padV, density));
         }
         tableMatrix.addView(headerRow);
 
         // Data Rows
         for (AbsenteeTimetableParser.DayGroup dg : days) {
             TableRow row = new TableRow(this);
-            row.addView(makeMatrixCell(dg.date, null, false, false, false,
-                    isBrutalist, padH, padV, density));
+            String displayDate = compactFit ? compactDate(dg.date) : dg.date;
+            row.addView(makeMatrixCell(displayDate, null, false, false, false,
+                    isBrutalist, compactFit, padH, padV, density));
 
             for (AbsenteeTimetableParser.HourSlot slot : slots) {
                 AbsenteeTimetableParser.AbsentEntry entry = dg.slotToEntry.get(slot.timing);
@@ -504,11 +509,21 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
                         || entry.status.toLowerCase(Locale.ROOT).contains("leave"));
                 String label = isMissed ? AbsenteeTimetableParser.abbreviateCourse(entry.course) : "·";
                 TextView cell = makeMatrixCell(label, entry, false, isMissed, isOd,
-                        isBrutalist, padH, padV, density);
+                        isBrutalist, compactFit, padH, padV, density);
                 row.addView(cell);
             }
             tableMatrix.addView(row);
         }
+    }
+
+    private static String compactDate(String date) {
+        if (date == null) return "";
+        // Convert dd-MM-yyyy or dd/MM/yyyy -> dd-MM-yy to fit all hours in one row
+        if (date.length() == 10 && (date.charAt(2) == '-' || date.charAt(2) == '/')
+                && (date.charAt(5) == '-' || date.charAt(5) == '/')) {
+            return date.substring(0, 6) + date.substring(8);
+        }
+        return date;
     }
 
     private TextView makeMatrixCell(
@@ -518,6 +533,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
             boolean isMissed,
             boolean isOd,
             boolean isBrutalist,
+            boolean compactFit,
             int padH,
             int padV,
             float density
@@ -526,7 +542,14 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
         tv.setText(text);
         tv.setGravity(Gravity.CENTER);
         tv.setPadding(padH, padV, padH, padV);
-        tv.setTextSize(isHeader ? 10.5f : 11.5f);
+        if (compactFit) {
+            tv.setTextSize(isHeader ? 9f : 10f);
+            if (!isHeader) {
+                tv.setSingleLine(true);
+            }
+        } else {
+            tv.setTextSize(isHeader ? 10.5f : 11.5f);
+        }
         if (isHeader || isMissed) {
             tv.setTypeface(isBrutalist ? Typeface.MONOSPACE : Typeface.DEFAULT, Typeface.BOLD);
         }

@@ -3,6 +3,7 @@ package com.rlogin.rlogin;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -64,21 +65,27 @@ public class AbsenteeDayAdapter extends RecyclerView.Adapter<AbsenteeDayAdapter.
 
         holder.containerHourBlocks.removeAllViews();
         float density = ctx.getResources().getDisplayMetrics().density;
-        int blockWidth = (int) (74 * density);
-        int blockMargin = (int) (8 * density);
-        int padH = (int) (6 * density);
-        int padV = (int) (8 * density);
+        int totalSlots = hourSlots.isEmpty() ? group.entries.size() : hourSlots.size();
+        boolean fitAllInRow = totalSlots > 0 && totalSlots <= 8;
+        int blockWidth = fitAllInRow ? 0 : (int) (58 * density);
+        int blockMargin = (int) ((fitAllInRow ? 3 : 6) * density);
+        int padH = (int) ((fitAllInRow ? 2 : 5) * density);
+        int padV = (int) (7 * density);
 
         if (hourSlots.isEmpty()) {
-            for (AbsenteeTimetableParser.AbsentEntry e : group.entries) {
+            for (int i = 0; i < group.entries.size(); i++) {
+                AbsenteeTimetableParser.AbsentEntry e = group.entries.get(i);
+                int margin = (i == group.entries.size() - 1) ? 0 : blockMargin;
                 addSlotBlock(holder.containerHourBlocks, ctx, isBrutalist, "HR",
-                        e.normalizedTiming, e, blockWidth, blockMargin, padH, padV, density);
+                        e.normalizedTiming, e, blockWidth, fitAllInRow, margin, padH, padV, density);
             }
         } else {
-            for (AbsenteeTimetableParser.HourSlot slot : hourSlots) {
+            for (int i = 0; i < hourSlots.size(); i++) {
+                AbsenteeTimetableParser.HourSlot slot = hourSlots.get(i);
                 AbsenteeTimetableParser.AbsentEntry entry = group.slotToEntry.get(slot.timing);
+                int margin = (i == hourSlots.size() - 1) ? 0 : blockMargin;
                 addSlotBlock(holder.containerHourBlocks, ctx, isBrutalist, slot.label,
-                        slot.timing, entry, blockWidth, blockMargin, padH, padV, density);
+                        slot.timing, entry, blockWidth, fitAllInRow, margin, padH, padV, density);
             }
         }
     }
@@ -91,6 +98,7 @@ public class AbsenteeDayAdapter extends RecyclerView.Adapter<AbsenteeDayAdapter.
             String timing,
             AbsenteeTimetableParser.AbsentEntry entry,
             int blockWidth,
+            boolean fitAllInRow,
             int blockMargin,
             int padH,
             int padV,
@@ -100,8 +108,9 @@ public class AbsenteeDayAdapter extends RecyclerView.Adapter<AbsenteeDayAdapter.
         block.setOrientation(LinearLayout.VERTICAL);
         block.setGravity(Gravity.CENTER);
         block.setPadding(padH, padV, padH, padV);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                blockWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
+        LinearLayout.LayoutParams lp = fitAllInRow
+                ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                : new LinearLayout.LayoutParams(blockWidth, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.setMarginEnd(blockMargin);
         block.setLayoutParams(lp);
 
@@ -138,24 +147,27 @@ public class AbsenteeDayAdapter extends RecyclerView.Adapter<AbsenteeDayAdapter.
 
         TextView txtHour = new TextView(ctx);
         txtHour.setText(slotLabel);
-        txtHour.setTextSize(10f);
+        txtHour.setTextSize(fitAllInRow ? 9f : 10f);
         txtHour.setTypeface(isBrutalist ? Typeface.MONOSPACE : Typeface.DEFAULT, Typeface.BOLD);
         txtHour.setTextColor(textColor);
+        txtHour.setSingleLine(true);
         txtHour.setGravity(Gravity.CENTER);
 
         TextView txtCode = new TextView(ctx);
         txtCode.setText(isMissed ? AbsenteeTimetableParser.abbreviateCourse(entry.course) : "✓");
-        txtCode.setTextSize(isMissed ? 12f : 14f);
+        txtCode.setTextSize(fitAllInRow ? (isMissed ? 10.5f : 12f) : (isMissed ? 12f : 14f));
         txtCode.setTypeface(Typeface.DEFAULT_BOLD);
         txtCode.setTextColor(textColor);
-        txtCode.setMaxLines(1);
+        txtCode.setSingleLine(true);
+        txtCode.setEllipsize(TextUtils.TruncateAt.END);
         txtCode.setGravity(Gravity.CENTER);
         txtCode.setPadding(0, (int) (2 * density), 0, (int) (2 * density));
 
         TextView txtTime = new TextView(ctx);
         txtTime.setText(shortStartTime(timing));
-        txtTime.setTextSize(9.5f);
+        txtTime.setTextSize(fitAllInRow ? 8f : 9.5f);
         txtTime.setTypeface(Typeface.MONOSPACE);
+        txtTime.setSingleLine(true);
         txtTime.setTextColor(isBrutalist
                 ? ContextCompat.getColor(ctx, R.color.neo_muted)
                 : 0xFF64748B);
