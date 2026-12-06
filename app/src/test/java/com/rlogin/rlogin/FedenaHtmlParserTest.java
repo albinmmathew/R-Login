@@ -117,4 +117,43 @@ public class FedenaHtmlParserTest {
         assertEquals("Attend next 4 classes for 75%", ReportAdapter.computeBunkerText(20, 14));
         assertEquals("Attend next 1 class for 75%", ReportAdapter.computeBunkerText(5, 3.5));
     }
+
+    @Test
+    public void absenteeTimetableParser_normalizesAndSortsSlotsChronologically() {
+        assertEquals("02:30-03:20", AbsenteeTimetableParser.normalizeTiming("02.30 - 03.20"));
+        assertTrue(AbsenteeTimetableParser.timingStartMinutes("09:00-09:50")
+                < AbsenteeTimetableParser.timingStartMinutes("02.30-03.20"));
+        assertTrue(AbsenteeTimetableParser.timingStartMinutes("02.30-03.20")
+                < AbsenteeTimetableParser.timingStartMinutes("03.40-04.30"));
+
+        java.util.List<AbsenteeTimetableParser.AbsentEntry> entries = new java.util.ArrayList<>();
+        entries.add(new AbsenteeTimetableParser.AbsentEntry(
+                "16-11-2026", "Absent", "MCA401 Parallel Computing", "02.30-03.20",
+                AbsenteeTimetableParser.normalizeTiming("02.30-03.20"), ""));
+        entries.add(new AbsenteeTimetableParser.AbsentEntry(
+                "16-11-2026", "Absent", "Cloud Computing", "09:00-09:50",
+                AbsenteeTimetableParser.normalizeTiming("09:00-09:50"), ""));
+        entries.add(new AbsenteeTimetableParser.AbsentEntry(
+                "25-11-2026", "Duty Leave", "Struts Hibernate", "03.40-04.30",
+                AbsenteeTimetableParser.normalizeTiming("03.40-04.30"), "Placement"));
+
+        AbsenteeTimetableParser.TimetableData data = AbsenteeTimetableParser.buildTimetableData(
+                new AbsenteeTimetableParser.TimetableSummary("77", "69", "89.61%", ""),
+                entries
+        );
+
+        assertEquals(3, data.hourSlots.size());
+        assertEquals("H1", data.hourSlots.get(0).label);
+        assertEquals("09:00-09:50", data.hourSlots.get(0).timing);
+        assertEquals("H2", data.hourSlots.get(1).label);
+        assertEquals("02:30-03:20", data.hourSlots.get(1).timing);
+        assertEquals("H3", data.hourSlots.get(2).label);
+        assertEquals("03:40-04:30", data.hourSlots.get(2).timing);
+
+        // Newest date first
+        assertEquals(2, data.dayGroups.size());
+        assertEquals("25-11-2026", data.dayGroups.get(0).date);
+        assertEquals("16-11-2026", data.dayGroups.get(1).date);
+        assertEquals("MCA401", AbsenteeTimetableParser.abbreviateCourse("MCA401 Parallel Computing"));
+    }
 }

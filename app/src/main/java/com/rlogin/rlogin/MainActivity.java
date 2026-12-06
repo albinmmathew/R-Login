@@ -67,6 +67,11 @@ public class MainActivity extends AppCompatActivity {
             mFedena.setOnClickListener(v -> launchWithCredentials("FEDENA", MarksheetActivity.class));
         }
 
+        Button tFedena = findViewById(R.id.t_fedena);
+        if (tFedena != null) {
+            tFedena.setOnClickListener(v -> launchWithCredentials("FEDENA", AbsenteeTimetableActivity.class));
+        }
+
         Button rLms = findViewById(R.id.r_lms);
         if (rLms != null) {
             rLms.setOnClickListener(v -> launchWithCredentials("LMS", AssignmentActivity.class));

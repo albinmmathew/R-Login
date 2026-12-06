@@ -339,20 +339,43 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <Button
-                        android:id="@+id/m_fedena"
+                    <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_neo_btn_dark"
-                        app:backgroundTint="@null"
-                        android:stateListAnimator="@null"
-                        android:fontFamily="sans-serif-black"
-                        android:letterSpacing="0.03"
-                        android:text="MARKSHEET &amp; GRADES →"
-                        android:textColor="#FFFFFF"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="10dp">
+
+                        <Button
+                            android:id="@+id/m_fedena"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="46dp"
+                            android:background="@drawable/bg_neo_btn_dark"
+                            app:backgroundTint="@null"
+                            android:stateListAnimator="@null"
+                            android:fontFamily="sans-serif-black"
+                            android:letterSpacing="0.03"
+                            android:text="MARKSHEET"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/t_fedena"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="46dp"
+                            android:layout_marginStart="10dp"
+                            android:background="@drawable/bg_neo_btn_yellow"
+                            app:backgroundTint="@null"
+                            android:stateListAnimator="@null"
+                            android:fontFamily="sans-serif-black"
+                            android:letterSpacing="0.03"
+                            android:text="TIMETABLE"
+                            android:textColor="@color/neo_ink"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
             </FrameLayout>
 
