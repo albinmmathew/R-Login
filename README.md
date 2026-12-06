@@ -1,6 +1,6 @@
 # R-Login — Campus Connectivity & Academic Portal Manager
 
-R-Login is an Android application designed for **Rajagiri College of Social Sciences** students. It centralizes encrypted credential storage for campus services, automates **Campus Wi-Fi** captive portal logins, parses **Fedena** attendance, absentee timetables, and exam marksheets into native Material/Neo-Brutalist views, and syncs **Moodle LMS** assignments and course notes via direct APIs.
+R-Login is an Android application designed for **Rajagiri College of Social Sciences** students. It centralizes encrypted credential storage for campus services, automates **Campus Wi-Fi** captive portal logins, parses **Fedena** attendance, absence logs, and exam marksheets into native Material/Neo-Brutalist views, and syncs **Moodle LMS** assignments and course notes via direct APIs.
 
 ---
 
@@ -34,7 +34,7 @@ If you are looking to install R-Login on your Android device:
 - **Sticky OD Toggle:** Pinned `[ Without OD | With Duty Leave (OD) ]` toggle to switch between regular and duty-leave attendance percentages immediately.
 - **75% Attendance Bunker (`ReportAdapter.computeBunkerText`):** Displays per-subject status pills showing how many classes you can safely skip (*"Safe to cut X classes"*) or how many consecutive classes you must attend (*"Attend next X classes for 75%"*).
 
-### 3. Fedena Absentee Timetable (Day Strip & Matrix)
+### 3. Fedena Absence Log (Day Strip & Matrix)
 - **Automated Report Fetch (`AbsenteeTimetableActivity`, `AbsenteeTimetableParser`):** Authenticates with Fedena, locates `/student_attendance/student/<id>` (with discovery fallbacks across dashboard and attendance reports), selects `All courses` + `Overall` + `OK`, and extracts summary metrics (Total Working Hours, Present Hours, Overall Percentage, Last Updated) alongside every absent/OD hour entry (handling PrototypeJS's stringified array JSON serialization).
 - **Day Strip View (`AbsenteeDayAdapter`):** Chronological day cards (newest date first) with single-row edge-to-edge hour blocks (`H1..H8` auto-fit on screen; scrollable when `> 8` slots) color-coded for Absent vs. Duty Leave/OD vs. Present.
 - **Matrix View:** Compact timetable grid plotting Date rows against chronologically ordered college hour columns (including 12-hour afternoon time normalization) with single-screen column fitting for up to 8 hours.
@@ -100,8 +100,9 @@ com.rlogin.rlogin/
 ├── CourseListAdapter.java         # Enrolled courses list RecyclerView adapter
 ├── CourseSectionAdapter.java      # Collapsible topic sections & resource open/download/delete adapter
 ├── GitHubUpdater.java             # GitHub Releases update checker, Markdown formatter & APK downloader
-├── Db.java                        # SQLiteOpenHelper (app.db v5) for credentials, caches & release notes
-└── Crypt.java                     # Android KeyStore AES/GCM/NoPadding encryption & decryption helper
+├── AppExecutors.java              # Shared application-wide bounded background executor pool
+├── Db.java                        # Singleton SQLiteOpenHelper (app.db v5) for credentials, caches & release notes
+└── Crypt.java                     # Android KeyStore AES/GCM/NoPadding fail-closed encryption & decryption helper
 ```
 
 ---

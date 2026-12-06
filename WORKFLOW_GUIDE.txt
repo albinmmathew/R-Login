@@ -32,14 +32,14 @@ Background Captive Portal Execution (`Net.loginWifi`):
 Lockscreen Verification (`DeviceAuth`):
 - When opening `EditActivity` for a service that already has saved credentials (`hasExistingKey == true`), `card_form` stays hidden behind `card_lock_gate`.
 - `DeviceAuth.authenticate()` invokes AndroidX `BiometricPrompt` (allowing strong/weak biometrics + PIN/pattern/password). If the device has no lockscreen set, access proceeds gracefully.
-- Upon authentication, `Db.get(displayName)` + `Crypt.dec()` populate the form inputs; a visibility toggle lets the user inspect the password.
+- Upon authentication, `Db.getInstance(this).get(displayName)` + `Crypt.dec()` populate the form inputs inside a `FLAG_SECURE` window; a visibility toggle lets the user inspect the password. If `Crypt.enc()`/`dec()` fails, encryption fails closed and prompts re-entry rather than storing plaintext.
 
 Saving & Deleting Credentials (`SessionFlush`):
 - On Save: Encrypts the password via `Crypt.enc()`, saves `(site, username, ciphertext)` to `Db`, detects whether the username changed, and invokes `SessionFlush.flushProviderSession(...)`:
   - Clears `PortalHttpClient` cookies for that portal host.
   - If switching usernames (or deleting an account), wipes LMS/Moodle SQLite caches (`assignment_cache`, `assignment_status`, `course_list_cache`, `course_sections_cache`).
   - Sends best-effort HTTP logout (`172.16.0.20:8090/logout.xml`, Fedena `/user/logout`, or Moodle `/login/logout.php`).
-  - Flushes Android `WebStorage` and WebView `CookieManager` on the main thread before closing `EditActivity`.
+  - Expires WebView cookies for that provider's origin on the main thread (wiping all WebStorage/cookies only on `flushAllSessions()`) before closing `EditActivity`.
 - On Delete: Confirms with `AlertDialog`, deletes the row from `acc`, disables Wi-Fi auto-login if `"WIFI"`, and runs a full `SessionFlush` with `clearLocalCaches = true`.
 
 
@@ -48,12 +48,13 @@ Saving & Deleting Credentials (`SessionFlush`):
 Intent Hardening:
 - `MainActivity`, `MarksheetActivity`, `CourseNotesActivity`, `AssignmentActivity`, and `AbsenteeTimetableActivity` never pass plaintext passwords inside `Intent` extras.
 - Instead they pass `"site"`, `"cred_site"` (`"FEDENA"` or `"LMS"`), and `"url"`.
-- `WebActivity` reads and decrypts credentials locally via `new Db(this).getDecrypted(credSite)`.
+- `WebActivity` reads and decrypts credentials locally via `Db.getInstance(this).getDecrypted(credSite)`.
 
 Execution:
-- Loads `url` in an interactive `WebView` with JavaScript & DOM storage enabled.
-- On the first `onPageFinished`, injects auto-fill JavaScript matching common Fedena/Moodle username, password, and submit selectors (`#user_username`, `#username`, `#user_password`, `#password`, etc.) and clicks submit.
-- Action bar includes back history navigation and `"Open in Browser"` (`Intent.ACTION_VIEW`).
+- Validates URL scheme (`PortalHttpClient.isHttpOrHttpsUrl`) and configures hardened `WebSettings` (`allowFileAccess=false`, `allowContentAccess=false`).
+- On the first `onPageFinished` matching the trusted HTTPS portal host (`PortalHttpClient.isTrustedPortalUrl`), injects escaped auto-fill JavaScript (`PortalHttpClient.buildPortalLoginJs`) and clicks submit.
+- Action bar includes back history navigation and `"Open in Browser"` (`WebActivity.openExternalBrowser` validating `http`/`https`).
+- Cleans up and destroys the `WebView` in `onDestroy()`.
 
 
 4. WORKFLOW 4: CONSOLIDATED ATTENDANCE & 75% BUNKER (`ReportActivity`)
@@ -65,7 +66,7 @@ Execution:
 - `ReportAdapter` renders cards with a pinned `[ Without OD | With Duty Leave (OD) ]` toggle and computes live 75% bunker indicators (`ReportAdapter.computeBunkerText`) showing *"Safe to cut X class(es)"* or *"Attend next X class(es) for 75%"*.
 
 
-5. WORKFLOW 5: FEDENA ABSENTEE TIMETABLE (`AbsenteeTimetableActivity`)
+5. WORKFLOW 5: FEDENA ABSENCE LOG (`AbsenteeTimetableActivity`)
 --------------------------------------------------------------------------------
 Hidden WebView Flow:
 - Loads `https://fedena.rajagiri.edu/user/dashboard`, logs in with `"FEDENA"` credentials via `loginJs` if on login page (detecting `"Invalid username or password"` via `Bridge.onTimetableError`), and searches `document.documentElement.innerHTML` for `student_attendance/student/<id>` or `student/profile/<id>`.

@@ -14,34 +14,20 @@ This document serves as the roadmap tracker and sequential execution log for **R
 
 ## Pending Features (Prioritized Queue)
 
-### Item 1: Security Hardening & Stability Audit Remediation
-- **Status:** Queued (Identified in Full Code Audit — Awaiting Approval)
+### Item 1: Release Verification (`v3.1.0`)
+- **Status:** In Progress (All Priority 1–3 Fixes & Version Bump Complete — Ready for Device Smoke Test & Signed Release)
 - **Target Scope:**
-  - Disable `allowBackup` / exclude `app.db` & preferences; remove plaintext fallback in `Crypt.enc()`/`Crypt.dec()`; add `FLAG_SECURE` to `EditActivity`.
-  - Scope `usesCleartextTraffic` via `network_security_config.xml` to `172.16.0.20` only.
-  - Fix WebView JS credential escaping, domain allowlists before `evaluateJavascript`, file/content access hardening, `ReportActivity` infinite-loading failure paths, and `WebView.destroy()`.
-  - Fix `GitHubUpdater` APK URL validation, download status checks, HTML escaping, and Activity lifecycle guards; protect `QuickLoginWidgetProvider` custom broadcast action.
-  - Use `POST` body for `wstoken` in `MoodleApiClient` REST calls, validate URL schemes in external intents, and serialize concurrent downloads cleanly in `CourseNotesActivity`.
-- **Verification Gate:**
-  - `./gradlew.bat assembleDebug testDebugUnitTest` passes.
-  - Regression-test login flows across Wi-Fi, Fedena (Reports, Marksheet, Absentee Timetable, WebView), and Moodle (Assignments, Course Notes).
+  - Verify signed R8 release APK (`versionCode = 5`, `versionName = "3.1.0"`) across Campus Wi-Fi, Fedena, and Moodle flows.
+  - Copy changelog from `RELEASE_NOTES.md` when publishing `v3.1.0` on GitHub.
 
 ---
 
-### Item 2: Release Preparation (`v3.1.0`)
-- **Status:** Pending Item 1 (Build config bumped to `versionCode = 5`, `versionName = "3.1.0"`)
-- **Target Scope:**
-  - Verify `versionCode = 5` / `versionName = "3.1.0"` and R8 release rules.
-  - Signed release APK verification & copy changelog from `RELEASE_NOTES.md`.
-
----
-
-### Item 3: Modernization Overhaul
+### Item 2: Modernization Overhaul
 - **Status:** Long-term Architecture
 - **Target Scope:**
   - Migrate `Db.java` (`app.db` v5) from raw `SQLiteOpenHelper` to Android Room.
   - Replace `findViewById` across layouts/adapters with ViewBinding.
-  - Move background syncs to `WorkManager` workers and centralize background thread executors.
+  - Move background syncs to WorkManager workers.
 - **Verification Gate:**
   - Zero regression across database persistence, UI, and background tasks.
 
@@ -49,7 +35,11 @@ This document serves as the roadmap tracker and sequential execution log for **R
 
 ## Completed Features
 
-### Milestone `v3-dev`: Fedena Absentee Timetable (Day Strip & Matrix)
+### Milestone `v3-dev`: Security Hardening & Stability Audit Remediation
+- **Implemented in:** `v3-dev` (`v3.1.0`)
+- **Summary:** Resolved all Priority 1, Priority 2, and Priority 3 audit findings: fail-closed `Crypt`, disabled backups & scoped cleartext traffic (`172.16.0.20`), hardened WebView JS escaping/host checks/disposal, Moodle POST tokens & token-stripped WebActivity handoffs, `EditActivity` `FLAG_SECURE`, verified `GitHubUpdater` URLs/statuses/HTML escaping, nonced `QuickLoginWidgetProvider`, narrowed `file_paths.xml`, enabled R8 with Bridge keep rules, fixed `ReportActivity` infinite-spinner/zero-pct bunker bugs, guarded destroyed-activity callbacks, shared `AppExecutors` + `Db.getInstance()`, and scoped per-origin `SessionFlush` cookies.
+
+### Milestone `v3-dev`: Fedena Absence Log (Day Strip & Matrix)
 - **Implemented in:** `v3-dev` (Upcoming `v3.1.0`)
 - **Summary:** Built `AbsenteeTimetableActivity`, `AbsenteeTimetableParser`, and `AbsenteeDayAdapter` with automated Fedena discovery & Overall submission, PrototypeJS stringified `rows` unwrap, single-row Day Strip & Matrix views (up to 8 hour slots edge-to-edge), course filter picker, and slot detail modals.
 
