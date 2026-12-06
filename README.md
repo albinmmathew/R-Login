@@ -1,60 +1,66 @@
-# R-Login — Campus Connectivity & Credential Manager
+# R-Login — Campus Connectivity & Academic Portal Manager
 
-R-Login is an Android application designed for Rajagiri College of Social Sciences students. It centralizes authentication for common campus services, automates Wi-Fi network logins, parses student attendance reports into native analytics, and tracks LMS Moodle assignments.
+R-Login is an Android application designed for **Rajagiri College of Social Sciences** students. It centralizes encrypted credential storage for campus services, automates **M-WiFi** captive portal logins, parses **Fedena** attendance, absentee timetables, and exam marksheets into native Material/Neo-Brutalist views, and syncs **Moodle LMS** assignments and course notes via direct APIs.
 
 ---
 
 ## Download App (APK)
 
-If you are a student looking to install and use the app on your Android device:
+If you are looking to install R-Login on your Android device:
 
 1. Visit the [**Latest GitHub Release**](https://github.com/albinmmathew/R-Login/releases/latest).
-2. Under the **Assets** section, download the latest `app-release.apk`.
+2. Under the **Assets** section, download the latest release `.apk`.
 3. Open the downloaded APK on your device to install.
    *(If prompted, enable "Install unknown apps" for your browser or file manager).*
 
 > **Google Play Protect Notice:**  
-> Because R-Login is distributed directly via GitHub releases rather than the Google Play Store, Play Protect may display an "Unrecognized app" or "Harmful app blocked" prompt upon installation. Tap **"More details"** -> **"Install anyway"**. The application is open-source, safe, and stores all student credentials encrypted 100% locally on your personal device.
+> Because R-Login is distributed directly via GitHub Releases rather than the Google Play Store, Play Protect may display an "Unrecognized app" prompt upon first installation. See [PLAY_PROTECT_GUIDE.md](PLAY_PROTECT_GUIDE.md) for signing and whitelisting instructions. All student credentials stay encrypted locally on your device.
 
 ---
 
 ## Features
 
 ### 1. M-WiFi Quick Connect & Captive Portal Engine
-- **Quick Settings Tile (Notification Shade):** Connect to campus Wi-Fi with 1 tap directly from the pulldown top bar (`QuickLoginTileService`), alongside standard toggles like Wi-Fi and Bluetooth. No need to open the app.
-- **Home Screen 1×1 Widget:** A compact desktop button (`QuickLoginWidgetProvider`) on your launcher for instant one-tap connection.
-- **Silent Notifications & Haptic Feedback:** Real-time feedback via `StatusNotifier` with a dedicated silent channel (`rlogin_status_channel`, fixed ID 1001) that updates in-place without notification clutter, paired with tactile vibrations (1 crisp tick on success, double-buzz on failure).
-- **Wi-Fi Handshake Auto-Connect:** Optional background auto-login via `WifiAutoConnectManager` utilizing `ConnectivityManager.NetworkCallback` on Wi-Fi connection.
-- **Direct Network Interface Binding:** Captive portal HTTP POST requests (`http://172.16.0.20:8090/login.xml`) are bound directly to the Wi-Fi interface, ensuring successful login even when mobile data is simultaneously active.
+- **Quick Settings Tile (Notification Shade):** Connect to campus Wi-Fi with 1 tap directly from the pulldown quick-settings tray (`QuickLoginTileService`).
+- **Home Screen 1×1 Widget:** A compact desktop launcher widget (`QuickLoginWidgetProvider`) for instant one-tap M-WiFi login.
+- **Silent Notifications & Haptic Feedback:** Status alerts via `StatusNotifier` on a dedicated silent channel (`rlogin_status_channel`, fixed ID `1001`) paired with tactile vibration feedback (1 crisp tick on success, double-buzz on failure).
+- **Wi-Fi Handshake Auto-Connect:** Optional background auto-login toggle (`WifiAutoConnectManager`) using `ConnectivityManager.NetworkCallback` with 8-second debounce.
+- **Direct Network Interface Binding:** Captive portal POST requests (`http://172.16.0.20:8090/login.xml`) bind directly to the active Wi-Fi/Ethernet `Network` object so authentication succeeds even while cellular data is active, then call `reportNetworkConnectivity(..., true)`.
 
-### 2. Consolidated Attendance Calculator (Fedena Integration)
-- **Native Card View**: Scrapes the student attendance table from Fedena in the background and presents the data in a native Android `RecyclerView` with clear subject cards.
-- **Total Classes Held Analytics**: Automatically calculates total classes conducted for each subject using the formula:
+### 2. Fedena Consolidated Attendance & 75% Bunker Calculator
+- **Native Card View (`ReportActivity`, `ReportAdapter`):** Scrapes the Fedena consolidated attendance table in a background `WebView` into native cards.
+- **Total Classes Held Calculation:** Computes classes conducted per subject via:
   $$\text{Total Classes Held} = \text{Round}\left(\frac{\text{Hours Attended}}{\text{Percentage}} \times 100\right)$$
-- **Sticky Top Toggle**: Features a fixed top toggle switch `[ Without OD | With Duty Leave (OD) ]` that stays pinned while scrolling, letting students compare regular vs. duty leave attendance instantly.
+- **Sticky OD Toggle:** Pinned `[ Without OD | With Duty Leave (OD) ]` toggle to switch between regular and duty-leave attendance percentages immediately.
+- **75% Attendance Bunker (`ReportAdapter.computeBunkerText`):** Displays per-subject status pills showing how many classes you can safely skip (*"Safe to cut X classes"*) or how many consecutive classes you must attend (*"Attend next X classes for 75%"*).
 
-### 3. Moodle LMS Assignment Tracker & Due Date Management
-- **Urgency Lifecycles**: 6 status tiers (Urgent <24h, Due Soon <3 days, Upcoming, Overdue, No Set Deadline, Completed).
-- **Offline Caching**: Caches parsed assignments locally in SQLite for instant offline viewing.
-- **140-Day Semester Retention**: Tracks completed assignments for a 140-day window before automatic cleanup.
-- **Manual Completion & Quick Links**: Allows manual "Mark as Done" with Undo and direct 1-tap links to assignment submission pages.
+### 3. Fedena Absentee Timetable (Day Strip & Matrix)
+- **Automated Report Fetch (`AbsenteeTimetableActivity`, `AbsenteeTimetableParser`):** Authenticates with Fedena, locates `/student_attendance/student/<id>` (with discovery fallbacks across dashboard and attendance reports), selects `All courses` + `Overall` + `OK`, and extracts summary metrics (Total Working Hours, Present Hours, Overall Percentage, Last Updated) alongside every absent/OD hour entry (handling PrototypeJS's stringified array JSON serialization).
+- **Day Strip View (`AbsenteeDayAdapter`):** Chronological day cards (newest date first) with single-row edge-to-edge hour blocks (`H1..H8` auto-fit on screen; scrollable when `> 8` slots) color-coded for Absent vs. Duty Leave/OD vs. Present.
+- **Matrix View:** Compact timetable grid plotting Date rows against chronologically ordered college hour columns (including 12-hour afternoon time normalization) with single-screen column fitting for up to 8 hours.
+- **Course Filter & Details:** Filter absences by individual course via a themed picker modal and tap any missed slot to inspect full date, timing, status, and recorded reason.
 
-### 4. Settings Hub & Dynamic Theming Engine
-- **Dedicated Settings Screen**: Accessible from the toolbar gear icon on the main dashboard.
-- **Dual Theme Support**: Switch seamlessly between Classic Navy and custom Neo-Brutalist themes.
-- **Appearance Switcher**: Choose between System Default, Light Mode, and Dark Mode.
-- **Updates & Release Notes**: Check for updates directly inside the app with integrated release changelog.
+### 4. Fedena Marksheet & Grade Viewer
+- **Direct HTTP + CSRF Drilldown (`FedenaMarksheetClient`, `PortalHttpClient`):** Authenticates directly over HTTPS (`HttpURLConnection` with an in-memory per-host cookie jar) without rendering a hidden WebView.
+- **Dynamic Colspan/Rowspan Parser (`FedenaHtmlParser`):** Extracts examination group links, student profile metadata (`Name`, `Register Number`, `Programme`), and multi-row nested-header subject tables (Internal, External, Total Max/Awarded).
+- **Themed Exam Picker & Expandable Cards (`MarksheetActivity`, `MarksheetAdapter`):** Switch between available exam statements and tap subjects to expand internal/external/total score breakdowns.
+- **Authenticated PDF Download:** Downloads linked Fedena PDF mark statements locally and opens them via `FileProvider`.
 
-### 5. Hardware-Backed Encryption & Security
-- **AES-GCM Encryption**: Credentials are encrypted before saving using secret keys generated in the hardware-backed **Android KeyStore**.
-- **Local SQLite Vault**: Stored inside an isolated, sandboxed SQLite database (`app.db`). Zero data is sent to external servers.
+### 5. Moodle LMS Assignments Tracker & Course Notes
+- **Hybrid Direct API + AJAX Sync (`MoodleApiClient`, `AssignmentActivity`):** Replaces fragile WebView scraping with direct Moodle authentication (`sesskey` + `core_calendar_get_action_events_by_timesort` RPC and `moodle_mobile_app` Web Service tokens), enriched by `mod_assign_get_assignments` and parallel 4-thread `mod_assign_get_submission_status` checks.
+- **6-Tier Urgency Lifecycle & Filters:** Classifies items into **Overdue**, **Urgent** ($\le 24\text{h}$), **Due Soon** ($\le 7\text{ days}$), **Upcoming**, **No Set Deadline**, and **Completed** with descending completion/due-date sorting in the Completed tab, 30-day automatic cleanup of old completed tasks, manual "Mark Done" with Snackbar Undo, and offline SQLite caching.
+- **Course Notes & Offline Materials (`CourseNotesActivity`, `CourseListAdapter`, `CourseSectionAdapter`):** Fetches enrolled courses via `core_enrol_get_users_courses`, supports live search filtering, loads course topic sections via `core_course_get_contents` (`resource`, `folder`, `url`, `page`), caches course/section JSON offline, infers MIME types/extensions, and manages local file downloads (`Download` / `Open` / `Delete`) via `FileProvider`.
 
----
+### 6. Credential Security, Device Lock & Session Flushing
+- **Hardware-Backed Encryption (`Crypt`, `Db`):** Passwords are encrypted using AES-GCM (`AES/GCM/NoPadding`) backed by Android KeyStore before persisting to local SQLite (`app.db`).
+- **Device Lockscreen Gate (`DeviceAuth`, `EditActivity`):** Managing existing credentials prompts Android `BiometricPrompt` (biometrics or device PIN/pattern/password) before revealing or editing saved passwords, and includes a password visibility toggle and account deletion dialog.
+- **Intent Credential Hardening:** Dashboard launchers pass only the service key (`"FEDENA"`, `"LMS"`) via `Intent` extras; destination activities call `Db.getDecrypted(site)` directly in process memory. Unconfigured services redirect cleanly to credential setup.
+- **Session & Cache Isolation (`SessionFlush`):** Changing a username or deleting credentials sends best-effort portal logouts (`172.16.0.20:8090/logout.xml`, Fedena `/user/logout`, Moodle `/login/logout.php`), clears `PortalHttpClient` cookies and WebView cookies/storage, and purges stale Moodle caches.
 
-## Release Notes & Updates
-
-- **In-App:** In the app, navigate to **Settings -> Updates & Releases -> What's New** to view release highlights and new features directly. Tap **"View on GitHub"** inside the dialog to open the full release notes and contributor credits online.
-- **Online:** All historical release notes, APK assets, and changelogs are published on the [GitHub Releases](https://github.com/albinmmathew/R-Login/releases) page.
+### 7. Settings Hub, Dynamic Themes & Self-Updater
+- **Dual Theme Engine (`ThemeManager`, `SettingsActivity`):** Switch dynamically between **Classic Navy** and **Neo-Brutalist** (Paros-inspired bold ink borders, hard shadows, and pastel surface tokens) across all activities, cards, and modals (`AppDialog`).
+- **Night Mode Switcher:** System Default, Light Mode, and Dark Mode.
+- **In-App Updates (`GitHubUpdater`):** Checks `albinmmathew/R-Login` GitHub Releases, caches `CURRENT` / `PENDING` release notes in a 2-slot SQLite `release_cache` table, renders Markdown changelogs, and downloads/launches APK updates via `DownloadManager` + `FileProvider`.
 
 ---
 
@@ -62,57 +68,76 @@ If you are a student looking to install and use the app on your Android device:
 
 ```text
 com.rlogin.rlogin/
-├── MainActivity.java            # Main Dashboard with Material 3 Service Cards & Status Badges
-├── SettingsActivity.java        # Settings Hub: Theme selection, Dark Mode toggle, Updates, About
-├── ThemeManager.java            # Centralized theme and night mode manager
-├── QuickLoginTileService.java   # Android Quick Settings Tile for 1-tap shade connection
-├── QuickLoginWidgetProvider.java# 1x1 Home Screen Launcher Widget for 1-tap connection
-├── StatusNotifier.java          # Silent notification dispatcher & tactile haptic manager
-├── WifiAutoConnectManager.java  # ConnectivityManager.NetworkCallback Wi-Fi auto-connect
-├── AssignmentActivity.java      # Moodle LMS Assignment Tracker with filters & offline cache
-├── AssignmentAdapter.java       # RecyclerView Adapter for assignment cards & countdown badges
-├── AssignmentItem.java          # Data model for assignments with urgency calculation
-├── EditActivity.java            # Credential Vault screen with Outlined Text Inputs & Eye Toggle
-├── WebActivity.java             # Integrated Browser Activity with Top Toolbar & Chrome launcher
-├── ReportActivity.java          # Native Attendance Report Activity with JavaScript DOM parser
-├── ReportAdapter.java           # RecyclerView Adapter for rendering Subject Attendance Cards
-├── SubjectItem.java             # Data Model for subject metrics & calculated totals
-├── GitHubUpdater.java           # In-app background update checker and APK installer
-├── Net.java                     # Wi-Fi network routing & captive portal authentication
-├── Db.java                      # SQLite database manager for credentials & assignment cache
-└── Crypt.java                   # Hardware-backed AES-GCM encryption & decryption manager
+├── MainActivity.java              # Dashboard with credential status cards, quick triggers & auto-Wi-Fi toggle
+├── SettingsActivity.java          # Theme switcher, Night Mode, What's New, GitHub updater & About
+├── ThemeManager.java              # Centralized theme (Classic / Neo-Brutalist) and night mode controller
+├── AppDialog.java                 # Unified themed modal dialog helper for Markdown info/details
+├── EditActivity.java              # Credential vault locked via DeviceAuth with eye toggle & delete confirmation
+├── DeviceAuth.java                # BiometricPrompt / device credential authentication wrapper
+├── SessionFlush.java              # Coordinated server logout, WebView/HTTP cookie wipe & cache cleanup
+├── WebActivity.java               # Integrated WebView portal browser with auto-login & external browser launcher
+├── Net.java                       # Wi-Fi interface-bound M-WiFi captive portal HTTP POST client
+├── WifiAutoConnectManager.java    # ConnectivityManager.NetworkCallback Wi-Fi auto-login manager
+├── QuickLoginTileService.java     # Android Quick Settings Tile for 1-tap shade Wi-Fi login
+├── QuickLoginWidgetProvider.java  # 1x1 Home screen launcher widget for 1-tap M-WiFi connect
+├── StatusNotifier.java            # Silent notification channel (ID 1001) & haptic vibration feedback
+├── PortalHttpClient.java          # Shared HttpURLConnection client with per-host CookieJar & redirect handler
+├── FedenaHtmlParser.java          # HTML link, metadata & multi-row colspan/rowspan table parser
+├── FedenaMarksheetClient.java     # Fedena authenticated exam group & marksheet HTTP client
+├── MarksheetActivity.java         # Marksheet viewer with themed exam picker & PDF report downloader
+├── MarksheetAdapter.java          # Expandable subject grade breakdown RecyclerView adapter
+├── ReportActivity.java            # Fedena consolidated attendance WebView scraper
+├── ReportAdapter.java             # Subject attendance cards & 75% Bunker safe-cut/needed calculator
+├── SubjectItem.java               # Data model for consolidated subject attendance metrics
+├── AbsenteeTimetableActivity.java # Fedena absentee scraper, Day Strip & Matrix views & course filter
+├── AbsenteeTimetableParser.java   # Normalizes times, chronological hour slots (H1..Hn) & date groups
+├── AbsenteeDayAdapter.java        # Single-row responsive Day Strip slot card adapter
+├── MoodleApiClient.java           # Moodle REST & AJAX RPC client for courses, notes & assignments
+├── AssignmentActivity.java        # Moodle assignment tracker with Pending/Overdue/Completed filters & cache
+├── AssignmentAdapter.java         # Assignment card adapter with urgency countdown badges
+├── AssignmentItem.java            # Assignment model with 6 urgency states & countdown formatter
+├── CourseNotesActivity.java       # Moodle course browser, search filter & offline resource downloader
+├── CourseListAdapter.java         # Enrolled courses list RecyclerView adapter
+├── CourseSectionAdapter.java      # Collapsible topic sections & resource open/download/delete adapter
+├── GitHubUpdater.java             # GitHub Releases update checker, Markdown formatter & APK downloader
+├── Db.java                        # SQLiteOpenHelper (app.db v5) for credentials, caches & release notes
+└── Crypt.java                     # Android KeyStore AES/GCM/NoPadding encryption & decryption helper
 ```
 
 ---
 
-## Tech Stack & Technologies Used
+## Tech Stack & Dependencies
 
-- **Language**: Pure Java
-- **Architecture**: Activity & Service-based Layered Pattern
-- **System Extensions**: Android Quick Settings (`TileService`), Home Screen AppWidgets (`AppWidgetProvider`, `RemoteViews`), System Notifications (`NotificationCompat`, `NotificationChannel`)
-- **Database**: SQLite (`SQLiteOpenHelper`)
-- **Security**: Hardware-backed AES-GCM Encryption + Android KeyStore API
-- **Networking**: `HttpURLConnection` + `ConnectivityManager` Network Binding + `WebView` JavaScript Interface (`@JavascriptInterface`)
-- **UI Toolkit**: Google Material 3 Design Components (`MaterialCardView`, `MaterialButtonToggleGroup`, `TextInputLayout`)
+- **Language:** Java (`JavaVersion.VERSION_11`)
+- **Build & SDK (`app/build.gradle.kts`):** `compileSdk = 37`, `targetSdk = 37`, `minSdk = 24`, `versionCode = 5`, `versionName = "3.1.0"`
+- **UI & Jetpack:** AndroidX AppCompat (`1.8.0`), Material Components (`1.14.0`), Activity KTX (`1.13.0`), ConstraintLayout (`2.2.2`), SwipeRefreshLayout (`1.1.0`), Biometric (`1.1.0`)
+- **Persistence:** SQLite (`SQLiteOpenHelper`, DB v5) + Android KeyStore (`AES/GCM/NoPadding`) + `SharedPreferences`
+- **Networking & Integration:** `HttpURLConnection`, `ConnectivityManager` interface binding, `WebView` + `@JavascriptInterface`, `DownloadManager`, `FileProvider`, `TileService`, `AppWidgetProvider`
+- **Testing:** JUnit 4 (`FedenaHtmlParserTest`), Espresso (`ExampleInstrumentedTest`)
 
 ---
 
 ## How to Build & Run (For Developers)
 
 ### Prerequisites
-- Android Studio (2022.3.1 or newer recommended)
-- Android SDK API 24+ (Android 7.0 or higher)
-- JDK 11 or higher
+- Android Studio (with Android SDK API 37 & JBR / JDK 17+)
+- Android SDK `minSdk` 24+ device or emulator
 
 ### Steps
 1. Clone this repository:
    ```bash
    git clone https://github.com/albinmmathew/R-Login.git
    ```
-2. Open the project in **Android Studio**.
-3. Let Gradle sync and resolve project dependencies.
-4. Connect an Android device or start an emulator.
-5. Click **Run** (`Shift + F10`) or build the APK via **Build -> Build APKs**.
+2. Open the project in **Android Studio**, or build from PowerShell using Android Studio's JBR (recommended on Windows if your system `JAVA_HOME` lacks `jlink.exe`):
+   ```powershell
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   .\gradlew.bat assembleDebug testDebugUnitTest
+   ```
+3. To install directly onto a running emulator or USB-debugged device:
+   ```powershell
+   $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+   .\gradlew.bat installDebug
+   ```
 
 ---
 
@@ -120,4 +145,4 @@ com.rlogin.rlogin/
 
 Copyright (c) 2026 Albin M Mathew. All rights reserved.
 
-This application is created for educational and academic purposes as part of the MCA program. All campus service names and portals (M-WiFi, Fedena, LMS Moodle) belong to their respective owners. Credentials are stored 100% locally on the user's personal device. Zero personal data or credentials are collected or shared externally.
+This application is created for educational and academic purposes. All campus service names and portals (M-WiFi, Fedena, LMS Moodle) belong to their respective owners. All credentials are stored locally on the user's personal device and communicated only directly with the campus portals and GitHub Releases (for update checks).
