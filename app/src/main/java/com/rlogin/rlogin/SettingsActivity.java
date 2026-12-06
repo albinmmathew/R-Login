@@ -208,9 +208,10 @@ public class SettingsActivity extends AppCompatActivity {
                 "### Academic Utility\n" +
                 "A lightweight, all-in-one campus portal utility built for Rajagiri College of Social Sciences.\n\n" +
                 "### Key Capabilities\n" +
-                "- Wi-Fi captive portal auto-login\n" +
-                "- Fedena portal, attendance calculator & marksheets\n" +
-                "- Moodle LMS assignment tracker & course notes\n\n" +
+                "- Campus Wi-Fi 1-tap connect, Quick Settings tile, widget & auto-login\n" +
+                "- Fedena attendance calculator (75% bunker), absentee timetable & marksheets\n" +
+                "- Moodle LMS assignment tracker & offline course notes\n" +
+                "- Hardware-backed AES-GCM vault with device lockscreen guard\n\n" +
                 "### Contributors\n" +
                 "- Shyam James ([@shyamjames](https://github.com/shyamjames)) - Neo-Brutalist Theme & Visual Design\n" +
                 "- Albin M Mathew ([@albinmmathew](https://github.com/albinmmathew)) - Core Architecture & Security\n\n" +

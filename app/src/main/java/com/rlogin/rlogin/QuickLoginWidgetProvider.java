@@ -90,7 +90,7 @@ public class QuickLoginWidgetProvider extends AppWidgetProvider {
     private static void updateWidget(Context context, AppWidgetManager manager, int appWidgetId, String statusText, int statusColor) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_quick_login);
 
-        views.setTextViewText(R.id.widget_title, "M-WiFi");
+        views.setTextViewText(R.id.widget_title, "Wi-Fi");
         views.setTextViewText(R.id.widget_status, statusText);
         views.setTextColor(R.id.widget_status, statusColor);
 

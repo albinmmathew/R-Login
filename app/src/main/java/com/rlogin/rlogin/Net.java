@@ -35,7 +35,7 @@ public class Net {
 
     public static void loginWifi(Context ctx, String user, String pass, boolean isAuto, WifiLoginCallback callback) {
         if (!isAuto && callback == null) {
-            Toast.makeText(ctx, "Connecting to M-WiFi...", Toast.LENGTH_SHORT).show();
+            Toast.makeText(ctx, "Connecting to Campus Wi-Fi...", Toast.LENGTH_SHORT).show();
         }
         Executors.newSingleThreadExecutor().execute(() -> {
             String msg;
@@ -50,7 +50,7 @@ public class Net {
                 boolean defaultIsCellular = defaultCaps != null && defaultCaps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
 
                 if (wifiNetwork == null && defaultIsCellular) {
-                    msg = isAuto ? null : "Wi-Fi is not connected. Please connect to M-WiFi first.";
+                    msg = isAuto ? null : "Wi-Fi is not connected. Please connect to Campus Wi-Fi first.";
                 } else {
                     long ts = System.currentTimeMillis();
                     String data = "mode=191&username=" + URLEncoder.encode(user, "UTF-8") +
@@ -82,7 +82,7 @@ public class Net {
                     }
 
                     if (res.contains("LIVE")) {
-                        msg = isAuto ? "M-WiFi: Auto-connected!" : "M-WiFi Connected successfully!";
+                        msg = isAuto ? "Campus Wi-Fi: Auto-connected!" : "Campus Wi-Fi Connected successfully!";
                         success = true;
                         if (cm != null) {
                             cm.reportNetworkConnectivity(wifiNetwork, true);

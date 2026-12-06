@@ -18,7 +18,7 @@ This document tracks prioritized security vulnerabilities, functional bugs, upco
 
 ### 1.3 Restrict Cleartext HTTP Strictly to Campus Wi-Fi Gateway
 - **Where:** `app/src/main/AndroidManifest.xml` (line 21)
-- **Bug / Vulnerability:** `android:usesCleartextTraffic="true"` permits unencrypted HTTP across the entire app, including `WebView`s and external links, even though only the M-WiFi captive portal (`http://172.16.0.20:8090/login.xml`) uses HTTP.
+- **Bug / Vulnerability:** `android:usesCleartextTraffic="true"` permits unencrypted HTTP across the entire app, including `WebView`s and external links, even though only the Campus Wi-Fi captive portal (`http://172.16.0.20:8090/login.xml`) uses HTTP.
 - **Fix:** Add `res/xml/network_security_config.xml` with `cleartextTrafficPermitted="false"` by default and `<domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">172.16.0.20</domain></domain-config>`, then reference it via `android:networkSecurityConfig` and remove `android:usesCleartextTraffic="true"`.
 
 ### 1.4 Harden WebView Credential Injection, Host Checks & File Access

@@ -1,6 +1,6 @@
 # R-Login — Campus Connectivity & Academic Portal Manager
 
-R-Login is an Android application designed for **Rajagiri College of Social Sciences** students. It centralizes encrypted credential storage for campus services, automates **M-WiFi** captive portal logins, parses **Fedena** attendance, absentee timetables, and exam marksheets into native Material/Neo-Brutalist views, and syncs **Moodle LMS** assignments and course notes via direct APIs.
+R-Login is an Android application designed for **Rajagiri College of Social Sciences** students. It centralizes encrypted credential storage for campus services, automates **Campus Wi-Fi** captive portal logins, parses **Fedena** attendance, absentee timetables, and exam marksheets into native Material/Neo-Brutalist views, and syncs **Moodle LMS** assignments and course notes via direct APIs.
 
 ---
 
@@ -20,9 +20,9 @@ If you are looking to install R-Login on your Android device:
 
 ## Features
 
-### 1. M-WiFi Quick Connect & Captive Portal Engine
+### 1. Campus Wi-Fi Quick Connect & Captive Portal Engine
 - **Quick Settings Tile (Notification Shade):** Connect to campus Wi-Fi with 1 tap directly from the pulldown quick-settings tray (`QuickLoginTileService`).
-- **Home Screen 1×1 Widget:** A compact desktop launcher widget (`QuickLoginWidgetProvider`) for instant one-tap M-WiFi login.
+- **Home Screen 1×1 Widget:** A compact desktop launcher widget (`QuickLoginWidgetProvider`) for instant one-tap Campus Wi-Fi login.
 - **Silent Notifications & Haptic Feedback:** Status alerts via `StatusNotifier` on a dedicated silent channel (`rlogin_status_channel`, fixed ID `1001`) paired with tactile vibration feedback (1 crisp tick on success, double-buzz on failure).
 - **Wi-Fi Handshake Auto-Connect:** Optional background auto-login toggle (`WifiAutoConnectManager`) using `ConnectivityManager.NetworkCallback` with 8-second debounce.
 - **Direct Network Interface Binding:** Captive portal POST requests (`http://172.16.0.20:8090/login.xml`) bind directly to the active Wi-Fi/Ethernet `Network` object so authentication succeeds even while cellular data is active, then call `reportNetworkConnectivity(..., true)`.
@@ -76,10 +76,10 @@ com.rlogin.rlogin/
 ├── DeviceAuth.java                # BiometricPrompt / device credential authentication wrapper
 ├── SessionFlush.java              # Coordinated server logout, WebView/HTTP cookie wipe & cache cleanup
 ├── WebActivity.java               # Integrated WebView portal browser with auto-login & external browser launcher
-├── Net.java                       # Wi-Fi interface-bound M-WiFi captive portal HTTP POST client
+├── Net.java                       # Wi-Fi interface-bound Campus Wi-Fi captive portal HTTP POST client
 ├── WifiAutoConnectManager.java    # ConnectivityManager.NetworkCallback Wi-Fi auto-login manager
 ├── QuickLoginTileService.java     # Android Quick Settings Tile for 1-tap shade Wi-Fi login
-├── QuickLoginWidgetProvider.java  # 1x1 Home screen launcher widget for 1-tap M-WiFi connect
+├── QuickLoginWidgetProvider.java  # 1x1 Home screen launcher widget for 1-tap Campus Wi-Fi connect
 ├── StatusNotifier.java            # Silent notification channel (ID 1001) & haptic vibration feedback
 ├── PortalHttpClient.java          # Shared HttpURLConnection client with per-host CookieJar & redirect handler
 ├── FedenaHtmlParser.java          # HTML link, metadata & multi-row colspan/rowspan table parser
@@ -145,4 +145,4 @@ com.rlogin.rlogin/
 
 Copyright (c) 2026 Albin M Mathew. All rights reserved.
 
-This application is created for educational and academic purposes. All campus service names and portals (M-WiFi, Fedena, LMS Moodle) belong to their respective owners. All credentials are stored locally on the user's personal device and communicated only directly with the campus portals and GitHub Releases (for update checks).
+This application is created for educational and academic purposes. All campus service names and portals (Campus Wi-Fi, Fedena, LMS Moodle) belong to their respective owners. All credentials are stored locally on the user's personal device and communicated only directly with the campus portals and GitHub Releases (for update checks).

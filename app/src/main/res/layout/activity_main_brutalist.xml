@@ -93,7 +93,7 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- M-WiFi Card (Mint Tint) -->
+            <!-- Campus Wi-Fi Card (Mint Tint) -->
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -139,7 +139,7 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="sans-serif-black"
                                 android:letterSpacing="0.03"
-                                android:text="M-WIFI PORTAL"
+                                android:text="CAMPUS WI-FI"
                                 android:textColor="@color/neo_ink"
                                 android:textSize="17sp"
                                 android:textStyle="bold" />
@@ -187,7 +187,7 @@
                         android:stateListAnimator="@null"
                         android:fontFamily="sans-serif-black"
                         android:letterSpacing="0.04"
-                        android:text="CONNECT TO M-WIFI →"
+                        android:text="CONNECT TO WI-FI →"
                         android:textColor="#FFFFFF"
                         android:textSize="13sp"
                         android:textStyle="bold" />

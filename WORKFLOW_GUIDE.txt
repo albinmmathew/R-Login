@@ -3,7 +3,7 @@ R-LOGIN WORKFLOW EXECUTION GUIDE
 Current Architecture & Execution Scenarios (v3-dev / Upcoming v3.1.0)
 ================================================================================
 
-1. WORKFLOW 1: M-WIFI LOGIN (DASHBOARD, WIDGET, QS TILE & AUTO-CONNECT)
+1. WORKFLOW 1: CAMPUS WI-FI LOGIN (DASHBOARD, WIDGET, QS TILE & AUTO-CONNECT)
 --------------------------------------------------------------------------------
 Entry Points:
 - Dashboard "Connect" button in MainActivity (`setup("WIFI", ...)`)
