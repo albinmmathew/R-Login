@@ -6,10 +6,6 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
@@ -62,7 +58,6 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
     private TextView txtEmptyTitle;
     private TextView txtEmptyDesc;
 
-    private WebView hiddenWebView;
     private Db db;
 
     private String user;
@@ -84,7 +79,7 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
 
         setContentView(ThemeManager.isBrutalist(this) ? R.layout.activity_assignment_brutalist : R.layout.activity_assignment);
 
-        db = new Db(this);
+        db = Db.getInstance(this);
         db.cleanupOldCompletedAssignments();
         String[] creds = db.getDecrypted("LMS");
         user = creds != null ? creds[0] : "";
@@ -136,11 +131,6 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
         layoutEmpty = findViewById(R.id.layout_empty);
         txtEmptyTitle = findViewById(R.id.txt_empty_title);
         txtEmptyDesc = findViewById(R.id.txt_empty_desc);
-
-        hiddenWebView = findViewById(R.id.hidden_web_view);
-        if (hiddenWebView != null) {
-            hiddenWebView.setVisibility(View.GONE);
-        }
     }
 
     private void loadCachedData() {
@@ -168,10 +158,12 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
             layoutEmpty.setVisibility(View.GONE);
         }
 
-        java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             try {
                 String json = MoodleApiClient.fetchAssignmentsJson(
-                        user, pass, msg -> runOnUiThread(() -> txtLoading.setText(msg)));
+                        user, pass, msg -> runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) txtLoading.setText(msg);
+                        }));
                 runOnUiThread(() -> {
                     isFetching = false;
                     if (isFinishing() || isDestroyed()) return;

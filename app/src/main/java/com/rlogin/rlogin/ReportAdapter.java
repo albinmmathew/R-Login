@@ -56,8 +56,10 @@ public class ReportAdapter extends RecyclerView.Adapter<ReportAdapter.ViewHolder
 
         boolean isBrutalist = ThemeManager.isBrutalist(holder.itemView.getContext());
         String pctStr = pctVal.replace("%", "").trim();
+        Double parsedPct = null;
         try {
             double p = Double.parseDouble(pctStr);
+            parsedPct = p;
             if (isBrutalist) {
                 holder.txtPct.setTextColor(p >= 75.0 ? 0xFF11A677 : 0xFFD52C36);
             } else {
@@ -67,7 +69,7 @@ public class ReportAdapter extends RecyclerView.Adapter<ReportAdapter.ViewHolder
             holder.txtPct.setTextColor(isBrutalist ? 0xFFCD5535 : 0xFF002868);
         }
 
-        bindBunkerStatus(holder.txtBunker, activeHeld, activeAttended, isBrutalist);
+        bindBunkerStatus(holder.txtBunker, activeHeld, activeAttended, parsedPct, isBrutalist);
     }
 
     public static String computeBunkerText(int held, double attended) {
@@ -84,10 +86,23 @@ public class ReportAdapter extends RecyclerView.Adapter<ReportAdapter.ViewHolder
         return "At 75% threshold — don't miss next class";
     }
 
-    private void bindBunkerStatus(TextView txtBunker, int held, double attended, boolean isBrutalist) {
+    private void bindBunkerStatus(TextView txtBunker, int held, double attended, Double parsedPct, boolean isBrutalist) {
         if (txtBunker == null) return;
         if (held <= 0) {
-            txtBunker.setVisibility(View.GONE);
+            if (parsedPct != null && parsedPct < 75.0) {
+                txtBunker.setVisibility(View.VISIBLE);
+                String msg = "Below 75% — attend next classes";
+                txtBunker.setText(isBrutalist ? msg.toUpperCase() : msg);
+                if (isBrutalist) {
+                    txtBunker.setBackgroundResource(R.drawable.bg_neo_pill_danger);
+                    txtBunker.setTextColor(0xFFD52C36);
+                } else {
+                    txtBunker.setBackgroundColor(0x1AF44336);
+                    txtBunker.setTextColor(0xFFD32F2F);
+                }
+            } else {
+                txtBunker.setVisibility(View.GONE);
+            }
             return;
         }
         txtBunker.setVisibility(View.VISIBLE);

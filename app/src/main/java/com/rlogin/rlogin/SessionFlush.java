@@ -10,7 +10,6 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import java.util.concurrent.Executors;
 
 /**
  * Flushes cached session state (best-effort server-side logout, in-memory HTTP cookies,
@@ -39,8 +38,7 @@ public class SessionFlush {
 
         // 1. Clear local offline caches only when switching accounts or deleting credentials
         if (clearLocalCaches) {
-            Db db = new Db(appCtx);
-            db.clearProviderCaches(site);
+            Db.getInstance(appCtx).clearProviderCaches(site);
         }
 
         if ("FEDENA".equalsIgnoreCase(site)) {
@@ -50,8 +48,8 @@ public class SessionFlush {
             MoodleApiClient.clearSession();
         }
 
-        // 2. Best-effort server logout in background, then flush WebView cookies on main thread
-        Executors.newSingleThreadExecutor().execute(() -> {
+        // 2. Best-effort server logout in background, then flush WebView cookies for that provider
+        AppExecutors.networkIO().execute(() -> {
             try {
                 if ("WIFI".equalsIgnoreCase(site)) {
                     logoutWifi(previousUsername);
@@ -64,7 +62,7 @@ public class SessionFlush {
                 // Best-effort only when offline or gateway unreachable
             }
 
-            clearWebViewSession(appCtx, onComplete);
+            clearWebViewSessionForSite(site, onComplete);
         });
     }
 
@@ -72,12 +70,11 @@ public class SessionFlush {
             Context context, String wifiUsername, Runnable onComplete) {
         final Context appCtx = context.getApplicationContext();
 
-        Db db = new Db(appCtx);
-        db.clearAllProviderCaches();
+        Db.getInstance(appCtx).clearAllProviderCaches();
         PortalHttpClient.clearAllCookies();
         MoodleApiClient.clearSession();
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             try {
                 logoutWifi(wifiUsername);
             } catch (Exception ignored) {}
@@ -88,7 +85,7 @@ public class SessionFlush {
                 triggerGetLogout(LMS_LOGOUT_URL);
             } catch (Exception ignored) {}
 
-            clearWebViewSession(appCtx, onComplete);
+            clearWebViewSessionForSite(null, onComplete);
         });
     }
 
@@ -152,26 +149,55 @@ public class SessionFlush {
         return sa + "; " + sb;
     }
 
-    private static void clearWebViewSession(Context context, Runnable onComplete) {
+    private static void clearWebViewSessionForSite(String site, Runnable onComplete) {
         new Handler(Looper.getMainLooper()).post(() -> {
-            try {
-                WebStorage.getInstance().deleteAllData();
-            } catch (Exception ignored) {}
+            if (site == null) {
+                try {
+                    WebStorage.getInstance().deleteAllData();
+                } catch (Exception ignored) {}
 
-            try {
-                CookieManager cm = CookieManager.getInstance();
-                cm.removeAllCookies(ignored -> {
-                    try {
-                        cm.flush();
-                    } catch (Exception ignored2) {}
-                    if (onComplete != null) {
-                        onComplete.run();
-                    }
-                });
-            } catch (Exception e) {
-                if (onComplete != null) {
-                    onComplete.run();
+                try {
+                    CookieManager cm = CookieManager.getInstance();
+                    cm.removeAllCookies(ignored -> {
+                        try {
+                            cm.flush();
+                        } catch (Exception ignored2) {}
+                        if (onComplete != null) onComplete.run();
+                    });
+                } catch (Exception e) {
+                    if (onComplete != null) onComplete.run();
                 }
+                return;
+            }
+
+            String targetOrigin = null;
+            if ("FEDENA".equalsIgnoreCase(site)) {
+                targetOrigin = "https://fedena.rajagiri.edu";
+            } else if ("LMS".equalsIgnoreCase(site) || "MOODLE".equalsIgnoreCase(site)) {
+                targetOrigin = "https://lms.rajagiri.edu";
+            }
+
+            if (targetOrigin != null) {
+                try {
+                    CookieManager cm = CookieManager.getInstance();
+                    String existing = cm.getCookie(targetOrigin);
+                    if (existing != null && !existing.isEmpty()) {
+                        for (String pair : existing.split(";")) {
+                            int eq = pair.indexOf('=');
+                            if (eq > 0) {
+                                String name = pair.substring(0, eq).trim();
+                                if (!name.isEmpty()) {
+                                    cm.setCookie(targetOrigin, name + "=; Max-Age=0; path=/; Secure");
+                                }
+                            }
+                        }
+                    }
+                    cm.flush();
+                } catch (Exception ignored) {}
+            }
+
+            if (onComplete != null) {
+                onComplete.run();
             }
         });
     }

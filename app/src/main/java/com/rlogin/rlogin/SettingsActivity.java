@@ -180,7 +180,7 @@ public class SettingsActivity extends AppCompatActivity {
     }
 
     private void showWhatsNewDialog() {
-        Db db = new Db(this);
+        Db db = Db.getInstance(this);
         String[] currentRelease = db.getReleaseCache("CURRENT");
         String changelog = (currentRelease != null && currentRelease[1] != null && !currentRelease[1].trim().isEmpty()) ?
                 currentRelease[1] : null;
@@ -209,7 +209,7 @@ public class SettingsActivity extends AppCompatActivity {
                 "A lightweight, all-in-one campus portal utility built for Rajagiri College of Social Sciences.\n\n" +
                 "### Key Capabilities\n" +
                 "- Campus Wi-Fi 1-tap connect, Quick Settings tile, widget & auto-login\n" +
-                "- Fedena attendance calculator (75% bunker), absentee timetable & marksheets\n" +
+                "- Fedena attendance calculator (75% bunker), absence log & marksheets\n" +
                 "- Moodle LMS assignment tracker & offline course notes\n" +
                 "- Hardware-backed AES-GCM vault with device lockscreen guard\n\n" +
                 "### Contributors\n" +

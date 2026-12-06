@@ -12,8 +12,8 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Scanner;
-import java.util.concurrent.Executors;
 
 public class Net {
     public interface WifiLoginCallback {
@@ -37,7 +37,7 @@ public class Net {
         if (!isAuto && callback == null) {
             Toast.makeText(ctx, "Connecting to Campus Wi-Fi...", Toast.LENGTH_SHORT).show();
         }
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             String msg;
             boolean success = false;
             HttpURLConnection conn = null;
@@ -71,20 +71,24 @@ public class Net {
                     conn.setUseCaches(false);
 
                     try (OutputStream os = conn.getOutputStream()) {
-                        os.write(data.getBytes());
+                        os.write(data.getBytes(StandardCharsets.UTF_8));
                         os.flush();
                     }
 
+                    int statusCode = conn.getResponseCode();
                     String res = "";
-                    try (InputStream is = conn.getInputStream();
-                         Scanner sc = new Scanner(is).useDelimiter("\\A")) {
-                        res = sc.hasNext() ? sc.next() : "";
+                    InputStream is = statusCode >= 400 ? conn.getErrorStream() : conn.getInputStream();
+                    if (is != null) {
+                        try (InputStream stream = is;
+                             Scanner sc = new Scanner(stream, "UTF-8").useDelimiter("\\A")) {
+                            res = sc.hasNext() ? sc.next() : "";
+                        }
                     }
 
-                    if (res.contains("LIVE")) {
+                    if (statusCode < 400 && res.contains("LIVE")) {
                         msg = isAuto ? "Campus Wi-Fi: Auto-connected!" : "Campus Wi-Fi Connected successfully!";
                         success = true;
-                        if (cm != null) {
+                        if (cm != null && wifiNetwork != null) {
                             cm.reportNetworkConnectivity(wifiNetwork, true);
                         }
                     } else if (res.contains("LOGIN") || res.contains("REJECTED")) {

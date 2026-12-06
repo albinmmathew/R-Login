@@ -16,7 +16,6 @@ import android.view.View;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
@@ -76,17 +75,23 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
     public class Bridge {
         @JavascriptInterface
         public void onTimetableData(String json) {
-            runOnUiThread(() -> handleTimetableJson(json));
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) handleTimetableJson(json);
+            });
         }
 
         @JavascriptInterface
         public void onTimetableError(String error) {
-            runOnUiThread(() -> showError(error));
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) showError(error);
+            });
         }
 
         @JavascriptInterface
         public void onTimetableNextDiscovery() {
-            runOnUiThread(() -> advanceDiscovery());
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed()) advanceDiscovery();
+            });
         }
     }
 
@@ -117,7 +122,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
                 ? R.layout.activity_absentee_timetable_brutalist
                 : R.layout.activity_absentee_timetable);
 
-        String[] creds = new Db(this).getDecrypted("FEDENA");
+        String[] creds = Db.getInstance(this).getDecrypted("FEDENA");
         user = creds != null ? creds[0] : "";
         pass = creds != null ? creds[1] : "";
 
@@ -149,9 +154,6 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
         scrollMatrix = findViewById(R.id.scroll_matrix);
         tableMatrix = findViewById(R.id.table_matrix);
 
-        Button btnSync = findViewById(R.id.btn_sync);
-        btnSync.setOnClickListener(v -> startFetch());
-
         Button btnRetry = findViewById(R.id.btn_retry);
         btnRetry.setOnClickListener(v -> startFetch());
 
@@ -173,9 +175,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
         btnFilterCourse.setOnClickListener(v -> showCourseFilterDialog());
 
         hiddenWebView = findViewById(R.id.hidden_web_view);
-        WebSettings ws = hiddenWebView.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
+        WebActivity.configureHardenedWebSettings(hiddenWebView.getSettings());
         hiddenWebView.addJavascriptInterface(new Bridge(), "Bridge");
 
         startFetch();
@@ -197,7 +197,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
         }
         timeoutRunnable = () -> {
             if (!scraped && !isFinishing() && !isDestroyed()) {
-                showError("Timed out while loading Fedena absentee timetable. Please check your connection or open the portal.");
+                showError("Timed out while loading Fedena absence log. Please check your connection or open the portal.");
             }
         };
         timeoutHandler.postDelayed(timeoutRunnable, 25000);
@@ -208,20 +208,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
         layoutLoading.setVisibility(View.VISIBLE);
         txtLoading.setText("Connecting to Fedena...");
 
-        String u = user.replace("'", "\\'").replace("\"", "\\\"");
-        String p = pass.replace("'", "\\'").replace("\"", "\\\"");
-
-        String loginJs = "javascript:(function(){" +
-                "var body = document.body ? document.body.innerHTML : '';" +
-                "if(body.indexOf('Invalid username or password') > -1){" +
-                "  if(window.Bridge) window.Bridge.onTimetableError('Invalid Fedena username or password.');" +
-                "  return;" +
-                "}" +
-                "var u=document.querySelector('#user_username, input[name=\"user[username]\"], input[name=\"username\"], #username, input[type=\"text\"]');" +
-                "var p=document.querySelector('#user_password, input[name=\"user[password]\"], input[name=\"password\"], #password, input[type=\"password\"]');" +
-                "var s=document.querySelector('input[type=\"submit\"], button[type=\"submit\"], input[name=\"commit\"], #loginbtn');" +
-                "if(u && p && s){ u.value='" + u + "'; p.value='" + p + "'; s.click(); }" +
-                "})();";
+        String loginJs = PortalHttpClient.buildPortalLoginJs(user, pass, "onTimetableError");
 
         String discoverJs = "javascript:(function(){" +
                 "var html = document.documentElement ? document.documentElement.innerHTML : '';" +
@@ -369,6 +356,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
             public void onPageFinished(WebView view, String loadedUrl) {
                 super.onPageFinished(view, loadedUrl);
                 if (loadedUrl == null || scraped) return;
+                if (!PortalHttpClient.isTrustedPortalUrl(loadedUrl, "FEDENA")) return;
 
                 if (loadedUrl.contains("login") || loadedUrl.equals("https://fedena.rajagiri.edu/")) {
                     if (!autoLoggedIn) {
@@ -382,7 +370,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
                 }
 
                 if (loadedUrl.contains("student_attendance/student/")) {
-                    txtLoading.setText("Loading overall absentee report...");
+                    txtLoading.setText("Loading overall absence report...");
                     view.evaluateJavascript(submitAndScrapeJs, null);
                     return;
                 }
@@ -421,7 +409,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
 
             renderCurrentView();
         } catch (Exception e) {
-            showError("Failed to parse absentee timetable: " + e.getMessage());
+            showError("Failed to parse absence log: " + e.getMessage());
         }
     }
 
@@ -596,7 +584,7 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
 
         TextView txtCount = dialogView.findViewById(R.id.txt_exam_count);
         if (txtCount != null) {
-            txtCount.setText(isBrutalist ? "FILTER BY COURSE" : "Filter absentee hours by course");
+            txtCount.setText(isBrutalist ? "FILTER BY COURSE" : "Filter missed hours by course");
         }
 
         LinearLayout container = dialogView.findViewById(R.id.container_exam_options);
@@ -698,6 +686,8 @@ public class AbsenteeTimetableActivity extends AppCompatActivity implements Abse
     @Override
     protected void onDestroy() {
         if (timeoutRunnable != null) timeoutHandler.removeCallbacks(timeoutRunnable);
+        WebActivity.destroyWebView(hiddenWebView, "Bridge");
+        hiddenWebView = null;
         super.onDestroy();
     }
 }

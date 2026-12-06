@@ -33,7 +33,6 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
 
 public class MarksheetActivity extends AppCompatActivity {
 
@@ -73,7 +72,7 @@ public class MarksheetActivity extends AppCompatActivity {
                 ? R.layout.activity_marksheet_brutalist
                 : R.layout.activity_marksheet);
 
-        String[] creds = new Db(this).getDecrypted("FEDENA");
+        String[] creds = Db.getInstance(this).getDecrypted("FEDENA");
         user = creds != null ? creds[0] : "";
         pass = creds != null ? creds[1] : "";
 
@@ -141,10 +140,12 @@ public class MarksheetActivity extends AppCompatActivity {
         layoutLoading.setVisibility(View.VISIBLE);
         txtLoading.setText("Connecting to Fedena portal...");
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             try {
                 List<FedenaHtmlParser.ExamGroupItem> items = FedenaMarksheetClient.fetchExamGroups(
-                        user, pass, msg -> runOnUiThread(() -> txtLoading.setText(msg)));
+                        user, pass, msg -> runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) txtLoading.setText(msg);
+                        }));
 
                 runOnUiThread(() -> {
                     isLoading = false;
@@ -269,12 +270,14 @@ public class MarksheetActivity extends AppCompatActivity {
         layoutLoading.setVisibility(View.VISIBLE);
         txtLoading.setText("Loading " + item.title + "...");
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             try {
                 FedenaMarksheetClient.MarkStatementResult result =
                         FedenaMarksheetClient.fetchMarkStatement(
                                 item.url, user, pass,
-                                msg -> runOnUiThread(() -> txtLoading.setText(msg)));
+                                msg -> runOnUiThread(() -> {
+                                    if (!isFinishing() && !isDestroyed()) txtLoading.setText(msg);
+                                }));
 
                 runOnUiThread(() -> {
                     isLoading = false;
@@ -349,7 +352,7 @@ public class MarksheetActivity extends AppCompatActivity {
         btnDownloadPdf.setEnabled(false);
         btnDownloadPdf.setText("Downloading PDF...");
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             HttpURLConnection conn = null;
             try {
                 File dir = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "marksheets");
@@ -375,6 +378,7 @@ public class MarksheetActivity extends AppCompatActivity {
                 String ct = conn.getContentType();
                 if (ct != null && ct.toLowerCase().contains("text/html")) {
                     runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
                         resetPdfButton();
                         Intent i = new Intent(this, WebActivity.class);
                         i.putExtra("site", "FEDENA PDF");
@@ -396,11 +400,13 @@ public class MarksheetActivity extends AppCompatActivity {
                 }
 
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     resetPdfButton();
                     openPdfFile(outFile);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     resetPdfButton();
                     Toast.makeText(this, "Could not download PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
                 });

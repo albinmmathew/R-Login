@@ -31,7 +31,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Executors;
 
 public class CourseNotesActivity extends AppCompatActivity implements CourseSectionAdapter.OnResourceActionListener {
 
@@ -104,7 +103,7 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
                 ? R.layout.activity_course_notes_brutalist
                 : R.layout.activity_course_notes);
 
-        db = new Db(this);
+        db = Db.getInstance(this);
         String[] creds = db.getDecrypted("LMS");
         user = creds != null ? creds[0] : "";
         pass = creds != null ? creds[1] : "";
@@ -213,10 +212,12 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
         layoutLoading.setVisibility(View.VISIBLE);
         txtLoading.setText("Connecting to Moodle LMS...");
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             try {
                 MoodleApiClient.CoursesResponse resp = MoodleApiClient.fetchEnrolledCourses(
-                        user, pass, msg -> runOnUiThread(() -> txtLoading.setText(msg)));
+                        user, pass, msg -> runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) txtLoading.setText(msg);
+                        }));
 
                 db.saveCourseListCache(resp.rawCoursesJson);
 
@@ -304,22 +305,41 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
         layoutLoading.setVisibility(View.VISIBLE);
         txtLoading.setText("Loading " + course.title + "...");
 
-        Executors.newSingleThreadExecutor().execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
             try {
                 if (wsSession == null) {
                     String token = MoodleApiClient.obtainWsToken(user, pass);
                     wsSession = new MoodleApiClient.CourseSessionContext(token, -1);
                 }
 
-                MoodleApiClient.SectionsResponse resp = MoodleApiClient.fetchCourseContents(
-                        course.id, wsSession, msg -> runOnUiThread(() -> txtLoading.setText(msg)));
+                MoodleApiClient.SectionsResponse resp;
+                try {
+                    resp = MoodleApiClient.fetchCourseContents(
+                            course.id, wsSession, msg -> runOnUiThread(() -> {
+                                if (!isFinishing() && !isDestroyed()) txtLoading.setText(msg);
+                            }));
+                } catch (Exception firstErr) {
+                    String msgLower = firstErr.getMessage() != null
+                            ? firstErr.getMessage().toLowerCase(Locale.ROOT) : "";
+                    if (msgLower.contains("token") || msgLower.contains("invalid")) {
+                        String freshToken = MoodleApiClient.obtainWsToken(user, pass);
+                        wsSession = new MoodleApiClient.CourseSessionContext(freshToken, wsSession.userId);
+                        resp = MoodleApiClient.fetchCourseContents(
+                                course.id, wsSession, msg -> runOnUiThread(() -> {
+                                    if (!isFinishing() && !isDestroyed()) txtLoading.setText(msg);
+                                }));
+                    } else {
+                        throw firstErr;
+                    }
+                }
 
                 db.saveCourseSectionsCache(String.valueOf(course.id), resp.rawSectionsJson);
+                final MoodleApiClient.SectionsResponse finalResp = resp;
 
                 runOnUiThread(() -> {
                     isLoading = false;
                     if (isFinishing() || isDestroyed()) return;
-                    showSections(resp.sections, false);
+                    showSections(finalResp.sections, false);
                 });
             } catch (Exception e) {
                 String cachedJson = db.getCourseSectionsCache(String.valueOf(course.id));
@@ -365,11 +385,7 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
     @Override
     public void onOpenOrDownload(MoodleApiClient.CourseResourceItem item) {
         if (item.externalUrl != null && !item.externalUrl.isEmpty()) {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(item.externalUrl)));
-            } catch (Exception e) {
-                Toast.makeText(this, "Unable to open this external link.", Toast.LENGTH_SHORT).show();
-            }
+            WebActivity.openExternalBrowser(this, item.externalUrl);
             return;
         }
 
@@ -377,12 +393,15 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
 
         File localFile = resolveLocalFile(item);
         if (localFile.exists() && localFile.length() > 0) {
-            openLocalFileOrFallback(item, localFile, null);
+            openLocalFileOrFallback(item, localFile);
             return;
         }
 
-        sectionAdapter.setDownloadingItemId(item.id);
-        Executors.newSingleThreadExecutor().execute(() -> {
+        if (sectionAdapter.isItemDownloading(item.id)) {
+            return;
+        }
+        sectionAdapter.setItemDownloading(item.id, true);
+        AppExecutors.networkIO().execute(() -> {
             HttpURLConnection conn = null;
             try {
                 if (wsSession == null || wsSession.token == null || wsSession.token.isEmpty()) {
@@ -410,8 +429,9 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
                 if (contentType != null && contentType.toLowerCase(Locale.ROOT).contains("text/html")) {
                     if (localFile.exists()) localFile.delete();
                     runOnUiThread(() -> {
-                        sectionAdapter.setDownloadingItemId(null);
-                        openInWebActivity(item, authUrl);
+                        if (isFinishing() || isDestroyed()) return;
+                        sectionAdapter.setItemDownloading(item.id, false);
+                        openInWebActivity(item, toCleanWebUrl(item.fileurl));
                     });
                     return;
                 }
@@ -432,13 +452,15 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
                 }
 
                 runOnUiThread(() -> {
-                    sectionAdapter.setDownloadingItemId(null);
-                    openLocalFileOrFallback(item, localFile, authUrl);
+                    if (isFinishing() || isDestroyed()) return;
+                    sectionAdapter.setItemDownloading(item.id, false);
+                    openLocalFileOrFallback(item, localFile);
                 });
             } catch (Exception e) {
                 if (localFile.exists()) localFile.delete();
                 runOnUiThread(() -> {
-                    sectionAdapter.setDownloadingItemId(null);
+                    if (isFinishing() || isDestroyed()) return;
+                    sectionAdapter.setItemDownloading(item.id, false);
                     Toast.makeText(this, friendlyError(e, "Unable to download document."), Toast.LENGTH_LONG).show();
                 });
             } finally {
@@ -497,7 +519,7 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
     }
 
     private void openLocalFileOrFallback(
-            MoodleApiClient.CourseResourceItem item, File file, String authUrl) {
+            MoodleApiClient.CourseResourceItem item, File file) {
         try {
             Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", file);
             String mimeType = resolveMimeType(item, file);
@@ -506,16 +528,17 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(intent, item.filename != null ? item.filename : item.title));
         } catch (Exception e) {
-            String fallbackUrl = authUrl;
-            if (fallbackUrl == null && wsSession != null && wsSession.token != null) {
-                fallbackUrl = MoodleApiClient.buildAuthenticatedFileUrl(item.fileurl, wsSession.token);
-            }
-            if (fallbackUrl != null) {
-                openInWebActivity(item, fallbackUrl);
+            if (item.fileurl != null && !item.fileurl.isEmpty()) {
+                openInWebActivity(item, toCleanWebUrl(item.fileurl));
             } else {
                 Toast.makeText(this, "No app found to open this file.", Toast.LENGTH_LONG).show();
             }
         }
+    }
+
+    private static String toCleanWebUrl(String fileUrl) {
+        if (fileUrl == null) return null;
+        return fileUrl.replace("/webservice/pluginfile.php/", "/pluginfile.php/");
     }
 
     private String resolveMimeType(MoodleApiClient.CourseResourceItem item, File file) {

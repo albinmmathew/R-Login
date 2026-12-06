@@ -26,8 +26,8 @@ public class CourseSectionAdapter extends RecyclerView.Adapter<CourseSectionAdap
 
     private final List<MoodleApiClient.CourseSection> sections = new ArrayList<>();
     private final Set<Long> collapsedSectionIds = new HashSet<>();
+    private final Set<String> downloadingItemIds = new HashSet<>();
     private final OnResourceActionListener listener;
-    private String downloadingItemId = null;
 
     public CourseSectionAdapter(OnResourceActionListener listener) {
         this.listener = listener;
@@ -42,8 +42,17 @@ public class CourseSectionAdapter extends RecyclerView.Adapter<CourseSectionAdap
         notifyDataSetChanged();
     }
 
-    public void setDownloadingItemId(String itemId) {
-        this.downloadingItemId = itemId;
+    public boolean isItemDownloading(String itemId) {
+        return itemId != null && downloadingItemIds.contains(itemId);
+    }
+
+    public void setItemDownloading(String itemId, boolean downloading) {
+        if (itemId == null) return;
+        if (downloading) {
+            downloadingItemIds.add(itemId);
+        } else {
+            downloadingItemIds.remove(itemId);
+        }
         notifyDataSetChanged();
     }
 
@@ -112,7 +121,7 @@ public class CourseSectionAdapter extends RecyclerView.Adapter<CourseSectionAdap
                 boolean isLink = item.externalUrl != null && !item.externalUrl.isEmpty();
                 File localFile = !isLink && listener != null ? listener.resolveLocalFile(item) : null;
                 boolean isCached = localFile != null && localFile.exists() && localFile.length() > 0;
-                boolean isDownloading = downloadingItemId != null && downloadingItemId.equals(item.id);
+                boolean isDownloading = item.id != null && downloadingItemIds.contains(item.id);
 
                 String sizeStr = formatFileSize(item.filesize);
                 List<String> metaParts = new ArrayList<>();
