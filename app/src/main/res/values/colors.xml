@@ -30,4 +30,14 @@
     <color name="neo_muted">#5A5555</color>
     <color name="neo_section_mint">#CEE1D6</color>
     <color name="neo_section_cream">#E7E0C4</color>
+
+    <!-- App Launcher Icons -->
+    <color name="icon_classic_light_bg">#002868</color>
+    <color name="icon_classic_light_fg">#FFFFFF</color>
+    <color name="icon_classic_dark_bg">#0B1320</color>
+    <color name="icon_classic_dark_fg">#80A3D9</color>
+    <color name="icon_neo_bg">#CD5535</color>
+    <color name="icon_neo_light_fg">#FFFFFF</color>
+    <color name="icon_neo_ink">#1A1616</color>
+    <color name="icon_neo_dark_fg">#141212</color>
 </resources>

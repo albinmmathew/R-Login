@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/icon_neo_dark_fg"
+        android:fillType="nonZero"
+        android:pathData="M43.8,75.6 L32.0,75.6 L32.0,50.9 C32.0,39.25 41.45,29.8 53.1,29.8 C64.75,29.8 74.2,39.25 74.2,50.9 L74.2,65.8 L71.3,65.8 L71.3,50.9 C71.3,40.85 63.15,32.7 53.1,32.7 C43.05,32.7 34.9,40.85 34.9,50.9 L34.9,72.7 L43.8,72.7 Z" />
+    <path
+        android:fillColor="@color/icon_neo_dark_fg"
+        android:fillType="nonZero"
+        android:pathData="M42.9,43.5 L55.6,43.5 C61.4,43.5 65.8,46.9 65.8,51.8 C65.8,56.1 63.5,59.0 60.2,60.2 L66.1,75.6 L59.2,75.6 L53.4,63.0 L49.2,63.0 L49.2,75.6 L42.9,75.6 Z M49.2,48.8 L49.2,58.2 L55.1,58.2 C57.7,58.2 59.4,56.3 59.4,53.5 C59.4,50.7 57.7,48.8 55.1,48.8 Z" />
+    <path
+        android:fillColor="@color/icon_neo_dark_fg"
+        android:fillType="nonZero"
+        android:pathData="M72.75,69.0 C74.57,69.0 76.05,70.48 76.05,72.3 C76.05,74.12 74.57,75.6 72.75,75.6 C70.93,75.6 69.45,74.12 69.45,72.3 C69.45,70.48 70.93,69.0 72.75,69.0 Z" />
+</vector>

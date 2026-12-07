@@ -53,6 +53,7 @@ public class SettingsActivity extends AppCompatActivity {
 
         setupThemeCards();
         setupNightModeToggle();
+        AppIconPickerHelper.setup(this);
         setupUpdateAndAboutRows();
     }
 

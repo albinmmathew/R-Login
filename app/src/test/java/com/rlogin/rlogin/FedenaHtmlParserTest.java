@@ -200,4 +200,29 @@ public class FedenaHtmlParserTest {
         assertFalse(GitHubUpdater.isTrustedReleaseApkUrl(
                 "https://evil.example.com/rlogin-v3.1.0.apk"));
     }
+
+    @Test
+    public void appIconManager_mapsVariantsAndDefaultsCleanly() {
+        assertEquals(AppIconManager.ICON_CLASSIC_LIGHT, AppIconManager.normalizeIconKey(null));
+        assertEquals(AppIconManager.ICON_CLASSIC_LIGHT, AppIconManager.normalizeIconKey("auto"));
+        assertEquals(AppIconManager.ICON_CLASSIC_LIGHT, AppIconManager.normalizeIconKey("unknown_key"));
+        assertEquals(AppIconManager.ICON_NEO_DARK, AppIconManager.normalizeIconKey(AppIconManager.ICON_NEO_DARK));
+
+        assertEquals(AppIconManager.ALIAS_CLASSIC_LIGHT, AppIconManager.getAliasClassName(null));
+        assertEquals(AppIconManager.ALIAS_CLASSIC_LIGHT, AppIconManager.getAliasClassName(AppIconManager.ICON_CLASSIC_LIGHT));
+        assertEquals(AppIconManager.ALIAS_CLASSIC_DARK, AppIconManager.getAliasClassName(AppIconManager.ICON_CLASSIC_DARK));
+        assertEquals(AppIconManager.ALIAS_NEO_LIGHT, AppIconManager.getAliasClassName(AppIconManager.ICON_NEO_LIGHT));
+        assertEquals(AppIconManager.ALIAS_NEO_DARK, AppIconManager.getAliasClassName(AppIconManager.ICON_NEO_DARK));
+        assertEquals(4, AppIconManager.getAllAliasClassNames().size());
+
+        assertEquals("Classic Light", AppIconManager.getVariantDisplayName(null));
+        assertEquals("Neo-Brutalist Light", AppIconManager.getVariantDisplayName(AppIconManager.ICON_NEO_LIGHT));
+
+        assertEquals(R.color.icon_classic_light_bg, AppIconManager.getNotificationAccentColorRes(AppIconManager.ICON_CLASSIC_LIGHT));
+        assertEquals(R.color.icon_classic_dark_fg, AppIconManager.getNotificationAccentColorRes(AppIconManager.ICON_CLASSIC_DARK));
+        assertEquals(R.color.icon_neo_bg, AppIconManager.getNotificationAccentColorRes(AppIconManager.ICON_NEO_LIGHT));
+        assertEquals(R.color.icon_neo_ink, AppIconManager.getNotificationAccentColorRes(AppIconManager.ICON_NEO_DARK));
+        assertEquals(4, AppIconManager.getOrderedSpecs().size());
+        assertEquals("Classic Dark", AppIconManager.getSpec(AppIconManager.ICON_CLASSIC_DARK).shortTitle);
+    }
 }
