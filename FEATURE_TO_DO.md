@@ -1,50 +1,70 @@
 # Features To Do
 
-This document tracks upcoming plans, enhancements, and prioritized features for R-Login. Completed items are moved to the bottom with the version in which they were released.
+This document tracks upcoming plans, architectural upgrades, and completed features for **R-Login**.
 
 ---
 
 ## Pending Features (Prioritized Order)
 
-### 1. Moodle LMS Assignments Tracker Polish & In-App Security
-- **Objective:** Refine assignment list ordering and harden inter-activity credential passing.
+### 1. Modernization & Architecture Upgrades
+- **Objective:** Clean up legacy boilerplate and migrate to modern Android Jetpack standards.
 - **Planned Changes:**
-  - **Descending Sort for Completed Tab:** In the Completed tab, sort items in descending order so the most recently completed or latest deadline items appear at the top instead of the bottom.
-  - **Intent Credential Hardening:** Eliminate passing decrypted passwords via `Intent.putExtra("pass", Crypt.dec(...))`. Instead, pass only the service key (`"LMS"`, `"FEDENA"`), and let `AssignmentActivity`, `ReportActivity`, and `WebActivity` fetch and decrypt credentials locally inside their own process memory right before authentication.
-
----
-
-### 2. Modernization & Architecture Upgrades
-- **Objective:** Clean up technical debt and migrate to modern Android Jetpack standards.
-- **Planned Changes:**
-  - **SQLiteOpenHelper to Room:** Migrate `Db.java` to Android Room for compile-time verified database operations.
-  - **findViewById to ViewBinding:** Eliminate `findViewById` and null-pointer risks across layouts.
-  - **Background WorkManager:** Move background scraping out of UI Activity lifecycles into dedicated background workers.
+  - **SQLiteOpenHelper to Room:** Migrate `Db.java` (`app.db` v5) to **Android Room** for compile-time SQL verification and typed DAOs.
+  - **findViewById to ViewBinding:** Enable **ViewBinding** across all activities and adapters to eliminate manual view lookups.
+  - **Background WorkManager:** Move periodic/background portal syncs into **WorkManager** workers.
 
 ---
 
 ## Completed Features
 
-### Feature: Quick Settings Tile, 1×1 Home Screen Widget & Silent Error Feedback
-- **Implemented in:** Version 3.0.0
-- **Summary:** Built native Android Quick Settings Tile (`QuickLoginTileService`) allowing 1-tap captive portal connection directly from the top notification pulldown shade, alongside a 1×1 Home Screen Widget (`QuickLoginWidgetProvider`). Added `StatusNotifier` with dedicated silent notification channel (`rlogin_status_channel`, fixed ID 1001) for crisp, non-cluttering error alerts and tactile haptic vibration (1-tick success, double-buzz failure). Includes background auto-connect via `WifiAutoConnectManager`.
+### Switchable Portal Gate App Icons
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Designed and implemented custom Portal Gate `R.` adaptive (`<adaptive-icon>` + `<monochrome>`) and legacy mipmap icons across 4 launcher `<activity-alias>` targets managed by `AppIconManager` and an interactive horizontal carousel (`AppIconPickerHelper`) in **Settings**, defaulting to **Classic Light** and allowing independent selection of **Classic Light**, **Classic Dark**, **Neo-Brutalist Light**, or **Neo-Brutalist Dark**.
 
-### Feature: Neo-Brutalist Theme & Dual-Layout Architecture
-- **Implemented in:** Version 3.0.0
-- **Summary:** Added complete Neo-Brutalist design system designed by Shyam James (@shyamjames) with bold typography, solid ink borders, hard drop shadows, and custom light and dark color palettes. Integrated dynamic layout switching across all core activities and added an inline password visibility toggle in the Credential Vault matching the Neo-Brutalist aesthetic.
+### Security Hardening, Fail-Closed Crypto & Stability Overhaul
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Eliminated plaintext/raw-ciphertext fallbacks in `Crypt` and `Db.getDecrypted`; disabled cloud/ADB backup (`allowBackup="false"` + exclude rules); scoped cleartext HTTP solely to `172.16.0.20` via `network_security_config.xml`; hardened WebView JS credential escaping, HTTPS host validation, file/content access restrictions, and `onDestroy()` cleanup; sent Moodle `wstoken` via POST bodies and stripped tokens from browser fallbacks; added `FLAG_SECURE` to `EditActivity`; hardened `GitHubUpdater` APK origin checks, `STATUS_SUCCESSFUL` verification, HTML escaping, and Activity lifecycle guards; secured `QuickLoginWidgetProvider` with a random SharedPreferences nonce; narrowed `FileProvider` paths; enabled R8 minification with `@JavascriptInterface` keep rules; fixed `ReportActivity` infinite-loading and `< 75%` bunker states; introduced shared `AppExecutors` and singleton `Db.getInstance()`; scoped per-origin `SessionFlush` cookie clearing; and renamed `M-WiFi` across the app and docs to **Campus Wi-Fi** / **Wi-Fi**.
 
-### Feature: Application Identity Migration & Package Renaming
-- **Implemented in:** Version 3.0.0
-- **Summary:** Migrated Android application namespace and package ID from com.example.rlogin to production identifier com.rlogin.rlogin. Upgraded build configuration to versionCode 4 and versionName 3.0.0 for major milestone release.
+### Fedena Absence Log (Day Strip & Matrix Views)
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Built `AbsenteeTimetableActivity`, `AbsenteeTimetableParser`, and `AbsenteeDayAdapter` to authenticate with Fedena, locate `/student_attendance/student/<id>`, select `All courses` + `Overall` + `OK`, unwrap PrototypeJS stringified JSON `rows`, and render single-row Day Strip cards and Matrix grids (fitting up to 8 hour slots cleanly edge-to-edge) with course filtering and tap-to-inspect details.
 
-### Feature: 2-Slot Release Notes Caching & Markdown Rich-Text Formatter
-- **Implemented in:** Version 3.0.0
-- **Summary:** Built a 2-slot self-pruning SQLite table (release_cache) that caches CURRENT and PENDING releases with an automatic promotion-on-launch lifecycle. Created GitHubUpdater.formatMarkdown to convert raw GitHub markdown into styled rich text with bold section titles, bullet points, and zero raw hashtag symbols in update and What's New dialogs.
+### Moodle Course Notes & Offline Material Sync
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Added `CourseNotesActivity`, `CourseListAdapter`, `CourseSectionAdapter`, and Moodle Web Service APIs in `MoodleApiClient` (`core_enrol_get_users_courses`, `core_course_get_contents`) with live course search, collapsible sections, offline SQLite JSON caches, MIME/extension resolution, token-expiry retry, per-item download tracking, and local `Download` / `Open` / `Delete` management via `FileProvider`.
 
-### Feature: Settings Hub, Theming Engine & Updates Center
-- **Implemented in:** Version 2.1.0
-- **Summary:** Added dedicated Settings Hub with toolbar gear icon, dynamic dual-theme switcher (Classic Navy and Custom Theme), appearance mode selector (System, Light, Dark), in-app GitHub release checker, What's New release notes dialog, system window insets integration, and academic disclaimer and legal documentation.
+### Fedena Marksheet & Grade Viewer
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Built `PortalHttpClient`, `FedenaMarksheetClient`, `FedenaHtmlParser`, `MarksheetActivity`, and `MarksheetAdapter` for direct HTTPS CSRF login, examination group picking via themed dialogs, `colspan`/`rowspan` mark table extraction, expandable subject breakdowns, and PDF download/viewing.
 
-### Feature: Moodle LMS Pending Assignments Tracker & Countdown Page
-- **Implemented in:** Version 2.0.0
-- **Summary:** Native in-app tracker with 6-state urgency lifecycle (Upcoming, Due Soon, Urgent, Overdue, No Set Deadline, Completed), dynamic multi-tier course discovery, 140-day semester retention window based on completion date, persistent manual closures ("Mark as Done" with Undo), one-tap direct submission, and SQLite offline caching.
+### 75% Attendance Bunker Calculator
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Added `ReportAdapter.computeBunkerText` to display live safe-to-cut class margins or consecutive classes needed to reach 75% per subject across Regular and Duty Leave modes.
+
+### Device Lockscreen Guard, SessionFlush & Intent Hardening
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Integrated `DeviceAuth` (`BiometricPrompt` + PIN/pattern/password fallback) in `EditActivity` before revealing/editing/deleting saved credentials, added `SessionFlush` for server logout + cookie/cache cleanup on account switches/deletions, hardened inter-activity `Intent`s to pass only site keys (reading via `Db.getDecrypted`), and added setup redirects for missing credentials.
+
+### Moodle Assignments Direct API Engine & 30-Day Retention
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Replaced WebView assignment scraping with hybrid `MoodleApiClient` RPC (`core_calendar_get_action_events_by_timesort`) + `mod_assign_get_assignments` fallback and parallel 4-thread submission checks, added descending sort in the Completed tab, and tightened completed assignment retention to 30 days.
+
+### Quick Settings Tile, 1×1 Home Screen Widget & Silent Error Feedback
+- **Implemented in:** Version `3.0.0`
+- **Summary:** Built `QuickLoginTileService`, `QuickLoginWidgetProvider`, `StatusNotifier` (silent channel + haptics), and `WifiAutoConnectManager` (`NetworkCallback`).
+
+### Neo-Brutalist Theme & Dual-Layout Architecture
+- **Implemented in:** Version `3.0.0`
+- **Summary:** Added Neo-Brutalist theme designed by Shyam James (`@shyamjames`) with dynamic layout switching and inline password visibility toggle.
+
+### Application Identity Migration & Release Notes Cache
+- **Implemented in:** Version `3.0.0`
+- **Summary:** Migrated package ID to `com.rlogin.rlogin` (`versionCode = 4`, `versionName = "3.0.0"`), added 2-slot `release_cache` promotion lifecycle, and added Markdown changelog formatting in `GitHubUpdater`.
+
+### Settings Hub, Theming Engine & Updates Center
+- **Implemented in:** Version `2.1.0`
+- **Summary:** Added Settings Hub, theme/night-mode switcher, GitHub update check dialog, and About modal.
+
+### Moodle LMS Pending Assignments Tracker
+- **Implemented in:** Version `2.0.0`
+- **Summary:** Built initial native assignments tracker with 6 urgency states, manual Done/Undo controls, and offline SQLite caching.

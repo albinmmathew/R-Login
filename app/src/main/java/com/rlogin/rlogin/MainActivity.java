@@ -8,7 +8,6 @@ import android.view.MenuItem;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,6 +17,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.snackbar.Snackbar;
 
 public class MainActivity extends AppCompatActivity {
     private Db db;
@@ -50,7 +50,7 @@ public class MainActivity extends AppCompatActivity {
             getSupportActionBar().setDisplayShowTitleEnabled(false);
         }
 
-        db = new Db(this);
+        db = Db.getInstance(this);
         db.syncInstalledRelease(BuildConfig.VERSION_NAME, null);
 
         setup("WIFI", R.id.status_wifi, R.id.btn_edit_wifi, R.id.c_wifi, null);
@@ -59,49 +59,45 @@ public class MainActivity extends AppCompatActivity {
 
         Button rFedena = findViewById(R.id.r_fedena);
         if (rFedena != null) {
-            rFedena.setOnClickListener(v -> {
-                String[] saved = db.get("FEDENA");
-                if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
-                    Toast.makeText(this, "Setup FEDENA credentials first", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Intent i = new Intent(this, ReportActivity.class);
-                i.putExtra("user", saved[0]);
-                i.putExtra("pass", Crypt.dec(saved[1]));
-                startActivity(i);
-            });
+            rFedena.setOnClickListener(v -> launchWithCredentials("FEDENA", ReportActivity.class));
+        }
+
+        Button mFedena = findViewById(R.id.m_fedena);
+        if (mFedena != null) {
+            mFedena.setOnClickListener(v -> launchWithCredentials("FEDENA", MarksheetActivity.class));
+        }
+
+        Button tFedena = findViewById(R.id.t_fedena);
+        if (tFedena != null) {
+            tFedena.setOnClickListener(v -> launchWithCredentials("FEDENA", AbsenteeTimetableActivity.class));
         }
 
         Button rLms = findViewById(R.id.r_lms);
         if (rLms != null) {
-            rLms.setOnClickListener(v -> {
-                String[] saved = db.get("LMS");
-                if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
-                    Toast.makeText(this, "Setup LMS credentials first", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                Intent i = new Intent(this, AssignmentActivity.class);
-                i.putExtra("user", saved[0]);
-                i.putExtra("pass", Crypt.dec(saved[1]));
-                startActivity(i);
-            });
+            rLms.setOnClickListener(v -> launchWithCredentials("LMS", AssignmentActivity.class));
+        }
+
+        Button nLms = findViewById(R.id.n_lms);
+        if (nLms != null) {
+            nLms.setOnClickListener(v -> launchWithCredentials("LMS", CourseNotesActivity.class));
         }
 
         // Initialize and bind auto-login toggle
         WifiAutoConnectManager.init(this);
+        QuickLoginWidgetProvider.refreshExistingWidgets(this);
         switchAutoWifi = findViewById(R.id.switch_auto_wifi);
         if (switchAutoWifi != null) {
             switchAutoWifi.setChecked(WifiAutoConnectManager.isAutoLoginEnabled(this));
             switchAutoWifi.setOnCheckedChangeListener((btn, isChecked) -> {
                 String[] saved = db.get("WIFI");
-                if (isChecked && (saved == null || saved[0].isEmpty() || saved[1].isEmpty())) {
-                    Toast.makeText(this, "Setup WIFI credentials first", Toast.LENGTH_SHORT).show();
+                if (isChecked && !hasCredentials(saved)) {
                     switchAutoWifi.setChecked(false);
+                    redirectToSetup("WIFI");
                     return;
                 }
                 WifiAutoConnectManager.setAutoLoginEnabled(this, isChecked);
                 if (isChecked) {
-                    Toast.makeText(this, "Auto-login enabled: connects when on campus Wi-Fi", Toast.LENGTH_SHORT).show();
+                    AppSnackbar.showShort(this, "Auto-login enabled: connects when on campus Wi-Fi");
                 }
             });
         }
@@ -150,11 +146,48 @@ public class MainActivity extends AppCompatActivity {
 
         if (switchAutoWifi != null && WifiAutoConnectManager.isAutoLoginEnabled(this)) {
             String[] saved = db.get("WIFI");
-            if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
+            if (!hasCredentials(saved)) {
                 switchAutoWifi.setChecked(false);
                 WifiAutoConnectManager.setAutoLoginEnabled(this, false);
             }
         }
+        AppSnackbar.showPending(this);
+    }
+
+    private boolean hasCredentials(String[] saved) {
+        return saved != null && saved[0] != null && !saved[0].isEmpty()
+                && saved[1] != null && !saved[1].isEmpty();
+    }
+
+    private void redirectToSetup(String site) {
+        redirectToSetup(site, "Please set up " + site + " credentials first", Snackbar.LENGTH_SHORT);
+    }
+
+    private void redirectToSetup(String site, String message, int duration) {
+        AppSnackbar.postPending(message, duration);
+        Intent i = new Intent(this, EditActivity.class);
+        i.putExtra("site", site);
+        startActivity(i);
+    }
+
+    private void launchWithCredentials(String site, Class<?> targetActivity) {
+        String[] saved = db.get(site);
+        if (!hasCredentials(saved)) {
+            redirectToSetup(site);
+            return;
+        }
+        String[] decrypted = db.getDecrypted(site);
+        if (decrypted == null) {
+            redirectToSetup(
+                    site,
+                    "Saved " + site + " key unavailable. Please re-save credentials.",
+                    Snackbar.LENGTH_LONG
+            );
+            return;
+        }
+        Intent i = new Intent(this, targetActivity);
+        i.putExtra("site", site);
+        startActivity(i);
     }
 
     private void updateStatus(String site, int statusId) {
@@ -162,7 +195,7 @@ public class MainActivity extends AppCompatActivity {
         if (statusTxt == null) return;
         String[] saved = db.get(site);
         boolean isBrutalist = ThemeManager.isBrutalist(this);
-        if (saved != null && !saved[0].isEmpty() && !saved[1].isEmpty()) {
+        if (hasCredentials(saved)) {
             statusTxt.setText(isBrutalist ? "CONFIGURED (" + saved[0] + ")" : "Configured (" + saved[0] + ")");
             statusTxt.setTextColor(isBrutalist ? 0xFF11A677 : 0xFF4CAF50);
         } else {
@@ -186,22 +219,35 @@ public class MainActivity extends AppCompatActivity {
         if (cBtn != null) {
             cBtn.setOnClickListener(v -> {
                 String[] saved = db.get(site);
-                if (saved == null || saved[0].isEmpty() || saved[1].isEmpty()) {
-                    Toast.makeText(this, "Setup " + site + " credentials first", Toast.LENGTH_SHORT).show();
+                if (!hasCredentials(saved)) {
+                    redirectToSetup(site);
                     return;
                 }
 
-                String u = saved[0];
-                String p = Crypt.dec(saved[1]);
-
                 if (site.equals("WIFI")) {
-                    Net.loginWifi(this, u, p);
+                    String[] creds = db.getDecrypted("WIFI");
+                    if (creds == null) {
+                        redirectToSetup(
+                                "WIFI",
+                                "Saved Wi-Fi key unavailable. Please re-save credentials.",
+                                Snackbar.LENGTH_LONG
+                        );
+                        return;
+                    }
+                    Net.loginWifi(this, creds[0], creds[1]);
                 } else {
+                    if (db.getDecrypted(site) == null) {
+                        redirectToSetup(
+                                site,
+                                "Saved " + site + " key unavailable. Please re-save credentials.",
+                                Snackbar.LENGTH_LONG
+                        );
+                        return;
+                    }
                     Intent i = new Intent(this, WebActivity.class);
                     i.putExtra("site", site);
+                    i.putExtra("cred_site", site);
                     i.putExtra("url", url);
-                    i.putExtra("user", u);
-                    i.putExtra("pass", p);
                     startActivity(i);
                 }
             });

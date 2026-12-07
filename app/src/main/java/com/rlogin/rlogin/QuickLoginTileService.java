@@ -24,7 +24,7 @@ public class QuickLoginTileService extends TileService {
         if (!Net.isWifiConnected(this)) {
             StatusNotifier.notifyError(this, "Wi-Fi is not connected. Please connect to campus Wi-Fi first.");
             tile.setState(Tile.STATE_UNAVAILABLE);
-            tile.setLabel("M-WiFi");
+            tile.setLabel("Campus Wi-Fi");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.setSubtitle("Wi-Fi Off");
             }
@@ -33,14 +33,27 @@ public class QuickLoginTileService extends TileService {
         }
 
         // Step 2: Check credentials
-        Db db = new Db(this);
+        Db db = Db.getInstance(this);
         String[] saved = db.get("WIFI");
         if (saved == null || saved[0] == null || saved[0].trim().isEmpty() || saved[1] == null || saved[1].trim().isEmpty()) {
             StatusNotifier.notifyError(this, "No credentials saved");
             tile.setState(Tile.STATE_INACTIVE);
-            tile.setLabel("M-WiFi");
+            tile.setLabel("Campus Wi-Fi");
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.setSubtitle("No credentials");
+            }
+            tile.updateTile();
+            return;
+        }
+
+        String user = saved[0];
+        String pass = Crypt.dec(saved[1]);
+        if (pass == null || pass.isEmpty()) {
+            StatusNotifier.notifyError(this, "Saved Wi-Fi key unavailable. Open R-Login to re-save credentials.");
+            tile.setState(Tile.STATE_INACTIVE);
+            tile.setLabel("Campus Wi-Fi");
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                tile.setSubtitle("Re-save creds");
             }
             tile.updateTile();
             return;
@@ -54,9 +67,6 @@ public class QuickLoginTileService extends TileService {
         }
         tile.updateTile();
 
-        String user = saved[0];
-        String pass = Crypt.dec(saved[1]);
-
         // Step 4: Login
         Net.loginWifi(this, user, pass, false, (success, message) -> {
             Tile currentTile = getQsTile();
@@ -67,7 +77,7 @@ public class QuickLoginTileService extends TileService {
 
                 if (currentTile != null) {
                     currentTile.setState(Tile.STATE_ACTIVE);
-                    currentTile.setLabel("M-WiFi");
+                    currentTile.setLabel("Campus Wi-Fi");
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         currentTile.setSubtitle("Connected");
                     }
@@ -77,7 +87,7 @@ public class QuickLoginTileService extends TileService {
                         Tile t = getQsTile();
                         if (t != null) {
                             t.setState(Tile.STATE_INACTIVE);
-                            t.setLabel("M-WiFi");
+                            t.setLabel("Campus Wi-Fi");
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                 t.setSubtitle("Tap to connect");
                             }
@@ -91,7 +101,7 @@ public class QuickLoginTileService extends TileService {
 
                 if (currentTile != null) {
                     currentTile.setState(Tile.STATE_INACTIVE);
-                    currentTile.setLabel("M-WiFi");
+                    currentTile.setLabel("Campus Wi-Fi");
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         currentTile.setSubtitle("Failed");
                     }
@@ -105,7 +115,7 @@ public class QuickLoginTileService extends TileService {
         Tile tile = getQsTile();
         if (tile == null) return;
 
-        tile.setLabel("M-WiFi");
+        tile.setLabel("Campus Wi-Fi");
 
         if (!Net.isWifiConnected(this)) {
             tile.setState(Tile.STATE_UNAVAILABLE);

@@ -4,6 +4,7 @@
 *.aar
 *.dex
 *.class
+output-metadata.json
 
 # Log files
 *.log
@@ -17,6 +18,7 @@
 .gradle/
 /build/
 */build/
+**/release/
 .kotlin/
 
 # Native build outputs
@@ -41,3 +43,4 @@ Desktop.ini
 # Local Release & Signing Documentation
 PLAY_PROTECT_GUIDE.md
 RELEASE_NOTES.md
+app_icons.jpg

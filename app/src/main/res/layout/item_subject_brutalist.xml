@@ -149,5 +149,23 @@
 
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/txt_bunker"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_neo_pill_mint"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="5dp"
+            android:text="SAFE TO CUT 4 CLASSES"
+            android:textColor="@color/neo_ink"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
     </LinearLayout>
 </FrameLayout>

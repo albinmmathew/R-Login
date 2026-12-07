@@ -93,7 +93,7 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- M-WiFi Card (Mint Tint) -->
+            <!-- Campus Wi-Fi Card (Mint Tint) -->
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -139,7 +139,7 @@
                                 android:layout_height="wrap_content"
                                 android:fontFamily="sans-serif-black"
                                 android:letterSpacing="0.03"
-                                android:text="M-WIFI PORTAL"
+                                android:text="CAMPUS WI-FI"
                                 android:textColor="@color/neo_ink"
                                 android:textSize="17sp"
                                 android:textStyle="bold" />
@@ -187,7 +187,7 @@
                         android:stateListAnimator="@null"
                         android:fontFamily="sans-serif-black"
                         android:letterSpacing="0.04"
-                        android:text="CONNECT TO M-WIFI →"
+                        android:text="CONNECT TO WI-FI →"
                         android:textColor="#FFFFFF"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -338,6 +338,44 @@
                             android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="10dp">
+
+                        <Button
+                            android:id="@+id/m_fedena"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="46dp"
+                            android:background="@drawable/bg_neo_btn_dark"
+                            app:backgroundTint="@null"
+                            android:stateListAnimator="@null"
+                            android:fontFamily="sans-serif-black"
+                            android:letterSpacing="0.03"
+                            android:text="MARKSHEET"
+                            android:textColor="#FFFFFF"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/t_fedena"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="46dp"
+                            android:layout_marginStart="10dp"
+                            android:background="@drawable/bg_neo_btn_yellow"
+                            app:backgroundTint="@null"
+                            android:stateListAnimator="@null"
+                            android:fontFamily="sans-serif-black"
+                            android:letterSpacing="0.03"
+                            android:text="ABSENCES"
+                            android:textColor="@color/neo_ink"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
                 </LinearLayout>
             </FrameLayout>
 
@@ -460,6 +498,21 @@
                             android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/n_lms"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_neo_btn_dark"
+                        app:backgroundTint="@null"
+                        android:stateListAnimator="@null"
+                        android:fontFamily="sans-serif-black"
+                        android:letterSpacing="0.03"
+                        android:text="COURSE NOTES &amp; MATERIALS →"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
             </FrameLayout>
 

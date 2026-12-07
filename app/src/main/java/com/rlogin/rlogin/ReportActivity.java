@@ -2,9 +2,12 @@ package com.rlogin.rlogin;
 
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.ProgressBar;
@@ -27,13 +30,22 @@ public class ReportActivity extends AppCompatActivity {
     private TextView txtLoading;
     private RecyclerView recyclerView;
     private ReportAdapter adapter;
+    private WebView hiddenWebView;
     private boolean autoLoggedIn = false;
     private boolean scraped = false;
+    private boolean resultHandled = false;
+    private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
+    private Runnable timeoutRunnable;
 
     public class Bridge {
         @JavascriptInterface
         public void onData(String json) {
             runOnUiThread(() -> parseAndDisplay(json));
+        }
+
+        @JavascriptInterface
+        public void onError(String message) {
+            runOnUiThread(() -> showReportError(message));
         }
     }
 
@@ -75,29 +87,23 @@ public class ReportActivity extends AppCompatActivity {
             });
         }
 
-        WebView wv = findViewById(R.id.hidden_web_view);
-        WebSettings ws = wv.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
+        hiddenWebView = findViewById(R.id.hidden_web_view);
+        WebActivity.configureHardenedWebSettings(hiddenWebView.getSettings());
 
-        wv.addJavascriptInterface(new Bridge(), "Bridge");
+        hiddenWebView.addJavascriptInterface(new Bridge(), "Bridge");
 
-        String user = getIntent().getStringExtra("user");
-        String pass = getIntent().getStringExtra("pass");
+        String[] creds = Db.getInstance(this).getDecrypted("FEDENA");
+        String user = creds != null ? creds[0] : "";
+        String pass = creds != null ? creds[1] : "";
 
-        String u = user != null ? user.replace("'", "\\'").replace("\"", "\\\"") : "";
-        String p = pass != null ? pass.replace("'", "\\'").replace("\"", "\\\"") : "";
+        timeoutRunnable = () -> {
+            if (!resultHandled && !isFinishing() && !isDestroyed()) {
+                showReportError("Timed out while loading Fedena attendance report. Please check your connection.");
+            }
+        };
+        timeoutHandler.postDelayed(timeoutRunnable, 25000);
 
-        String loginJs = "javascript:(function(){" +
-                "var u=document.querySelector('#user_username, input[name=\"user[username]\"], input[name=\"username\"], #username, input[type=\"text\"]');" +
-                "var p=document.querySelector('#user_password, input[name=\"user[password]\"], input[name=\"password\"], #password, input[type=\"password\"]');" +
-                "var s=document.querySelector('input[type=\"submit\"], button[type=\"submit\"], input[name=\"commit\"], #loginbtn');" +
-                "if(u && p && s){" +
-                "  u.value='" + u + "';" +
-                "  p.value='" + p + "';" +
-                "  s.click();" +
-                "}" +
-                "})();";
+        String loginJs = PortalHttpClient.buildPortalLoginJs(user, pass, "onError");
 
         String scrapeJs = "javascript:(function(){" +
                 "var data = [];" +
@@ -146,26 +152,38 @@ public class ReportActivity extends AppCompatActivity {
                 "    }" +
                 "  }" +
                 "});" +
-                "if(window.Bridge && data.length > 0) {" +
+                "if(window.Bridge) {" +
                 "  window.Bridge.onData(JSON.stringify(data));" +
                 "}" +
                 "})();";
 
-        wv.setWebViewClient(new WebViewClient() {
+        hiddenWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(view, request, error);
+                if (request != null && request.isForMainFrame() && !resultHandled) {
+                    showReportError("Network error while connecting to Fedena. Please check your internet connection.");
+                }
+            }
+
             @Override
             public void onPageFinished(WebView view, String loadedUrl) {
                 super.onPageFinished(view, loadedUrl);
+                if (resultHandled) return;
+                if (!PortalHttpClient.isTrustedPortalUrl(loadedUrl, "FEDENA")) return;
 
-                if (loadedUrl != null && (loadedUrl.contains("login") || loadedUrl.endsWith("rajagiri.edu/"))) {
-                    if (!autoLoggedIn) {
+                if (loadedUrl.contains("login") || loadedUrl.endsWith("rajagiri.edu/")) {
+                    if (!autoLoggedIn && !user.isEmpty() && !pass.isEmpty()) {
                         autoLoggedIn = true;
                         view.evaluateJavascript(loginJs, null);
+                    } else {
+                        view.evaluateJavascript(loginJs, null);
                     }
-                } else if (loadedUrl != null && !loadedUrl.contains("attendance_reports")) {
+                } else if (!loadedUrl.contains("attendance_reports")) {
                     view.loadUrl("https://fedena.rajagiri.edu/attendance_reports/consolidated_attendance_report");
                 }
 
-                if (loadedUrl != null && loadedUrl.contains("attendance_reports")) {
+                if (loadedUrl.contains("attendance_reports")) {
                     if (!scraped) {
                         scraped = true;
                         view.evaluateJavascript(scrapeJs, null);
@@ -174,10 +192,22 @@ public class ReportActivity extends AppCompatActivity {
             }
         });
 
-        wv.loadUrl("https://fedena.rajagiri.edu/attendance_reports/consolidated_attendance_report");
+        hiddenWebView.loadUrl("https://fedena.rajagiri.edu/attendance_reports/consolidated_attendance_report");
+    }
+
+    private void showReportError(String message) {
+        if (resultHandled || isFinishing() || isDestroyed()) return;
+        resultHandled = true;
+        if (timeoutRunnable != null) timeoutHandler.removeCallbacks(timeoutRunnable);
+        progressBar.setVisibility(View.GONE);
+        txtLoading.setVisibility(View.VISIBLE);
+        txtLoading.setText(message != null && !message.isEmpty() ? message : "Unable to load attendance report.");
     }
 
     private void parseAndDisplay(String json) {
+        if (resultHandled || isFinishing() || isDestroyed()) return;
+        resultHandled = true;
+        if (timeoutRunnable != null) timeoutHandler.removeCallbacks(timeoutRunnable);
         try {
             if (json == null || json.isEmpty() || json.equals("[]")) {
                 progressBar.setVisibility(View.GONE);
@@ -233,5 +263,15 @@ public class ReportActivity extends AppCompatActivity {
             progressBar.setVisibility(View.GONE);
             txtLoading.setText("Parse error: " + e.getMessage());
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (timeoutRunnable != null) {
+            timeoutHandler.removeCallbacks(timeoutRunnable);
+        }
+        WebActivity.destroyWebView(hiddenWebView, "Bridge");
+        hiddenWebView = null;
+        super.onDestroy();
     }
 }

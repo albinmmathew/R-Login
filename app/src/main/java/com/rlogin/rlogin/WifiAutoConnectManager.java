@@ -57,11 +57,9 @@ public class WifiAutoConnectManager {
                 }
                 lastLoginAttempt = now;
 
-                Db db = new Db(context);
-                String[] saved = db.get("WIFI");
-                if (saved != null && saved[0] != null && !saved[0].isEmpty() && saved[1] != null && !saved[1].isEmpty()) {
-                    String pass = Crypt.dec(saved[1]);
-                    Net.loginWifi(context, saved[0], pass, true);
+                String[] creds = Db.getInstance(context).getDecrypted("WIFI");
+                if (creds != null) {
+                    Net.loginWifi(context, creds[0], creds[1], true);
                 }
             }
         };

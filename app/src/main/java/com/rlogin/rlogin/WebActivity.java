@@ -1,5 +1,6 @@
 package com.rlogin.rlogin;
 
+import android.content.Context;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -20,6 +21,37 @@ public class WebActivity extends AppCompatActivity {
     private boolean autoLoggedIn = false;
     private WebView wv;
     private String currentUrl;
+
+    public static void configureHardenedWebSettings(WebSettings ws) {
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(false);
+        ws.setAllowContentAccess(false);
+    }
+
+    public static void destroyWebView(WebView webView, String bridgeName) {
+        if (webView == null) return;
+        try {
+            webView.stopLoading();
+            if (bridgeName != null && !bridgeName.isEmpty()) {
+                webView.removeJavascriptInterface(bridgeName);
+            }
+            webView.setWebViewClient(null);
+            webView.destroy();
+        } catch (Exception ignored) {}
+    }
+
+    public static void openExternalBrowser(Context ctx, String rawUrl) {
+        if (!PortalHttpClient.isHttpOrHttpsUrl(rawUrl)) {
+            AppSnackbar.showShort(ctx, "Unsupported or unsafe link.");
+            return;
+        }
+        try {
+            ctx.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl.trim())));
+        } catch (Exception e) {
+            AppSnackbar.showShort(ctx, "No browser app found to open this link.");
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,27 +88,25 @@ public class WebActivity extends AppCompatActivity {
         });
 
         wv = findViewById(R.id.web_view);
-        WebSettings ws = wv.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
+        configureHardenedWebSettings(wv.getSettings());
 
         currentUrl = getIntent().getStringExtra("url");
-        String user = getIntent().getStringExtra("user");
-        String pass = getIntent().getStringExtra("pass");
+        String credSite = getIntent().getStringExtra("cred_site");
+        if (credSite == null || credSite.isEmpty()) {
+            if (site != null && site.toUpperCase().startsWith("LMS")) {
+                credSite = "LMS";
+            } else if (site != null && site.toUpperCase().startsWith("FEDENA")) {
+                credSite = "FEDENA";
+            } else {
+                credSite = site;
+            }
+        }
+        final String finalCredSite = credSite;
+        String[] creds = credSite != null ? Db.getInstance(this).getDecrypted(credSite) : null;
+        String user = creds != null ? creds[0] : "";
+        String pass = creds != null ? creds[1] : "";
 
-        String u = user != null ? user.replace("'", "\\'").replace("\"", "\\\"") : "";
-        String p = pass != null ? pass.replace("'", "\\'").replace("\"", "\\\"") : "";
-
-        String js = "javascript:(function(){" +
-                "var u=document.querySelector('#user_username, input[name=\"user[username]\"], input[name=\"username\"], #username, input[type=\"text\"]');" +
-                "var p=document.querySelector('#user_password, input[name=\"user[password]\"], input[name=\"password\"], #password, input[type=\"password\"]');" +
-                "var s=document.querySelector('input[type=\"submit\"], button[type=\"submit\"], input[name=\"commit\"], #loginbtn');" +
-                "if(u && p && s){" +
-                "  u.value='" + u + "';" +
-                "  p.value='" + p + "';" +
-                "  s.click();" +
-                "}" +
-                "})();";
+        String js = PortalHttpClient.buildPortalLoginJs(user, pass, null);
 
         wv.setWebViewClient(new WebViewClient() {
             @Override
@@ -85,14 +115,16 @@ public class WebActivity extends AppCompatActivity {
                 if (getSupportActionBar() != null && view.getTitle() != null && !view.getTitle().isEmpty()) {
                     getSupportActionBar().setSubtitle(view.getTitle());
                 }
-                if (!autoLoggedIn) {
+                if (!autoLoggedIn
+                        && !user.isEmpty() && !pass.isEmpty()
+                        && PortalHttpClient.isTrustedPortalUrl(loadedUrl, finalCredSite)) {
                     autoLoggedIn = true;
                     view.evaluateJavascript(js, null);
                 }
             }
         });
 
-        if (currentUrl != null) {
+        if (PortalHttpClient.isHttpOrHttpsUrl(currentUrl)) {
             wv.loadUrl(currentUrl);
         }
     }
@@ -115,12 +147,16 @@ public class WebActivity extends AppCompatActivity {
         }
         if (item.getItemId() == R.id.action_open_browser) {
             String urlToOpen = wv != null && wv.getUrl() != null ? wv.getUrl() : currentUrl;
-            if (urlToOpen != null) {
-                Intent browserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(urlToOpen));
-                startActivity(browserIntent);
-            }
+            openExternalBrowser(this, urlToOpen);
             return true;
         }
         return super.onOptionsItemSelected(item);
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyWebView(wv, null);
+        wv = null;
+        super.onDestroy();
     }
 }

@@ -21,7 +21,7 @@ The application will support two major types of services:
 
 Example:
 
-- M-WiFi
+- Campus Wi-Fi
 
 The application will perform the required authentication request in the background and display the result to the user.
 
@@ -62,7 +62,7 @@ RAJAGIRI HUB
 
 Campus Connectivity
 
-M-WiFi
+Campus Wi-Fi
 [ CONNECT ]
 
 Campus Services
@@ -80,9 +80,9 @@ The dashboard is intended to be the primary interaction point.
 
 ---
 
-# 4. M-WiFi Module
+# 4. Campus Wi-Fi Module
 
-M-WiFi is the most concrete automated integration because a working PowerShell implementation already exists.
+Campus Wi-Fi is the most concrete automated integration because a working PowerShell implementation already exists.
 
 The current authentication mechanism sends an HTTP POST request to:
 
@@ -104,12 +104,12 @@ The response is then inspected to determine whether the login succeeded.
 
 ---
 
-## 4.1 M-WiFi User Flow
+## 4.1 Campus Wi-Fi User Flow
 
 ### First use
 
 ```text
-User opens M-WiFi
+User opens Campus Wi-Fi
         ↓
 No credentials stored
         ↓
@@ -146,7 +146,7 @@ Display Toast/status
 
 ---
 
-# 5. M-WiFi Response Handling
+# 5. Campus Wi-Fi Response Handling
 
 The existing script distinguishes between:
 
@@ -189,14 +189,14 @@ The HTTP operation should not run directly on the Android main/UI thread.
 
 The application will provide a centralized credential-management mechanism.
 
-Instead of creating completely separate credential systems for Moodle, Fedena, M-WiFi, etc., the application will use a generic service/credential model.
+Instead of creating completely separate credential systems for Moodle, Fedena, Campus Wi-Fi, etc., the application will use a generic service/credential model.
 
 Example:
 
 ```text
 Credentials
 
-M-WiFi
+Campus Wi-Fi
 Username: 25204008
 Password: ********
 
@@ -236,7 +236,7 @@ authentication_method
 Example:
 
 ```text
-M-WiFi
+Campus Wi-Fi
 Moodle
 Fedena
 ```
@@ -338,9 +338,9 @@ The biometric feature is an enhancement rather than a prerequisite for the first
 
 # 10. Moodle and Fedena
 
-Moodle and Fedena should not be treated exactly like M-WiFi.
+Moodle and Fedena should not be treated exactly like Campus Wi-Fi.
 
-M-WiFi has a known HTTP authentication mechanism.
+Campus Wi-Fi has a known HTTP authentication mechanism.
 
 Moodle/Fedena use normal web authentication, and the exact authentication/session mechanism needs to be investigated.
 
@@ -404,9 +404,9 @@ Main dashboard containing service cards and actions.
 
 ---
 
-## 12.2 M-WiFi Setup
+## 12.2 Campus Wi-Fi Setup
 
-Used when M-WiFi credentials have not yet been configured.
+Used when Campus Wi-Fi credentials have not yet been configured.
 
 Responsibilities:
 
@@ -497,7 +497,7 @@ Login History
 
 Today
 
-✓ M-WiFi
+✓ Campus Wi-Fi
   09:12 AM
   Login successful
 
@@ -558,7 +558,7 @@ Conceptually:
           SQLite           OkHttp
                              │
                              ↓
-                         M-WiFi
+                         Campus Wi-Fi
 ```
 
 The exact architecture will be learned and implemented progressively.
@@ -884,7 +884,7 @@ OkHttp
 
 Use a simple test endpoint first.
 
-Do not immediately connect it to M-WiFi.
+Do not immediately connect it to Campus Wi-Fi.
 
 ---
 
@@ -901,7 +901,7 @@ REJECTED
 message
 ```
 
-from the existing M-WiFi script.
+from the existing Campus Wi-Fi script.
 
 ---
 
@@ -923,7 +923,7 @@ UI update
 
 ---
 
-## Phase 10 — M-WiFi integration
+## Phase 10 — Campus Wi-Fi integration
 
 Combine:
 
@@ -941,7 +941,7 @@ XML parsing
 Background execution
 ```
 
-Final M-WiFi flow:
+Final Campus Wi-Fi flow:
 
 ```text
 CONNECT
@@ -978,7 +978,7 @@ Wi-Fi available?
       ↓
 Connected to expected network?
       ↓
-Allow/indicate M-WiFi authentication
+Allow/indicate Campus Wi-Fi authentication
 ```
 
 The application should distinguish between:
@@ -990,7 +990,7 @@ Device has internet
 and:
 
 ```text
-Device is connected to Rajagiri/M-WiFi
+Device is connected to Rajagiri/Wi-Fi
 ```
 
 where technically possible.
@@ -999,7 +999,7 @@ where technically possible.
 
 # 21. Moodle/Fedena Integration
 
-After M-WiFi is complete, investigate each web service separately.
+After Campus Wi-Fi is complete, investigate each web service separately.
 
 For each:
 
@@ -1066,7 +1066,7 @@ The target application will ultimately behave approximately like this:
                        │
           ┌────────────┼────────────┐
           ↓            ↓            ↓
-       M-WiFi        Moodle       Fedena
+       Campus Wi-Fi        Moodle       Fedena
           │            │            │
           ↓            ↓            ↓
       Connect       Login/Open    Login/Open
@@ -1159,7 +1159,7 @@ Encryption
 Android System Integration
 ```
 
-The M-WiFi integration is particularly useful because it involves a real authentication protocol rather than merely opening a webpage.
+The Campus Wi-Fi integration is particularly useful because it involves a real authentication protocol rather than merely opening a webpage.
 
 The application also demonstrates that different services can use different authentication mechanisms while being presented through one consistent interface.
 
@@ -1191,7 +1191,7 @@ If time becomes limited, the project should prioritize:
 2. Service dashboard
 3. Room database
 4. Encrypted credential storage
-5. M-WiFi HTTP authentication
+5. Campus Wi-Fi HTTP authentication
 6. Background operation
 7. Success/error handling
 8. Browser access for web services
@@ -1210,7 +1210,7 @@ Rajagiri Hub
 │
 ├── Home Dashboard
 │
-├── M-WiFi
+├── Campus Wi-Fi
 │   ├── Credential setup
 │   ├── Secure storage
 │   ├── Background authentication

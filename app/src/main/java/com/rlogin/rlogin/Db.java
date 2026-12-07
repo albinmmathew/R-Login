@@ -7,8 +7,21 @@ import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
 public class Db extends SQLiteOpenHelper {
+    private static volatile Db instance;
+
+    public static Db getInstance(Context context) {
+        if (instance == null) {
+            synchronized (Db.class) {
+                if (instance == null) {
+                    instance = new Db(context.getApplicationContext());
+                }
+            }
+        }
+        return instance;
+    }
+
     public Db(Context context) {
-        super(context, "app.db", null, 4);
+        super(context.getApplicationContext(), "app.db", null, 5);
     }
     
     @Override
@@ -16,6 +29,7 @@ public class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE acc (site TEXT PRIMARY KEY, user TEXT, pass TEXT)");
         createAssignmentTables(db);
         createReleaseCacheTable(db);
+        createCourseNotesCacheTables(db);
     }
     
     @Override
@@ -30,6 +44,9 @@ public class Db extends SQLiteOpenHelper {
         }
         if (oldV < 4) {
             createReleaseCacheTable(db);
+        }
+        if (oldV < 5) {
+            createCourseNotesCacheTables(db);
         }
     }
 
@@ -55,6 +72,17 @@ public class Db extends SQLiteOpenHelper {
                 "apk_url TEXT, " +
                 "fetched_at INTEGER)");
     }
+
+    private void createCourseNotesCacheTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS course_list_cache (" +
+                "id INTEGER PRIMARY KEY CHECK (id = 1), " +
+                "json_data TEXT, " +
+                "last_synced INTEGER)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS course_sections_cache (" +
+                "course_id TEXT PRIMARY KEY, " +
+                "json_data TEXT, " +
+                "last_synced INTEGER)");
+    }
     
     public void save(String site, String user, String pass) {
         SQLiteDatabase db = getWritableDatabase();
@@ -75,6 +103,94 @@ public class Db extends SQLiteOpenHelper {
         }
         c.close();
         return null;
+    }
+
+    public String[] getDecrypted(String site) {
+        String[] saved = get(site);
+        if (saved == null || saved[0] == null || saved[0].isEmpty()
+                || saved[1] == null || saved[1].isEmpty()) {
+            return null;
+        }
+        String decrypted = Crypt.dec(saved[1]);
+        if (decrypted == null || decrypted.isEmpty()) {
+            return null;
+        }
+        return new String[]{saved[0], decrypted};
+    }
+
+    public void deleteCredentials(String site) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("acc", "site=?", new String[]{site});
+    }
+
+    public void deleteAllCredentials() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("acc", null, null);
+    }
+
+    public void saveCourseListCache(String json) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("id", 1);
+        cv.put("json_data", json);
+        cv.put("last_synced", System.currentTimeMillis());
+        db.replace("course_list_cache", null, cv);
+    }
+
+    public String getCourseListCache() {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT json_data FROM course_list_cache WHERE id = 1", null);
+        if (c != null) {
+            if (c.moveToFirst()) {
+                String data = c.getString(0);
+                c.close();
+                return data;
+            }
+            c.close();
+        }
+        return null;
+    }
+
+    public void saveCourseSectionsCache(String courseId, String json) {
+        SQLiteDatabase db = getWritableDatabase();
+        ContentValues cv = new ContentValues();
+        cv.put("course_id", courseId);
+        cv.put("json_data", json);
+        cv.put("last_synced", System.currentTimeMillis());
+        db.replace("course_sections_cache", null, cv);
+    }
+
+    public String getCourseSectionsCache(String courseId) {
+        SQLiteDatabase db = getReadableDatabase();
+        Cursor c = db.rawQuery("SELECT json_data FROM course_sections_cache WHERE course_id = ?", new String[]{courseId});
+        if (c != null) {
+            if (c.moveToFirst()) {
+                String data = c.getString(0);
+                c.close();
+                return data;
+            }
+            c.close();
+        }
+        return null;
+    }
+
+    public void clearProviderCaches(String site) {
+        if (site == null) return;
+        SQLiteDatabase db = getWritableDatabase();
+        if ("LMS".equalsIgnoreCase(site) || "MOODLE".equalsIgnoreCase(site)) {
+            db.delete("assignment_cache", null, null);
+            db.delete("assignment_status", null, null);
+            db.delete("course_list_cache", null, null);
+            db.delete("course_sections_cache", null, null);
+        }
+    }
+
+    public void clearAllProviderCaches() {
+        SQLiteDatabase db = getWritableDatabase();
+        db.delete("assignment_cache", null, null);
+        db.delete("assignment_status", null, null);
+        db.delete("course_list_cache", null, null);
+        db.delete("course_sections_cache", null, null);
     }
 
     public void markAssignmentClosed(String id, String title, String course, String status, long dueTimestamp) {
@@ -114,9 +230,9 @@ public class Db extends SQLiteOpenHelper {
     public void cleanupOldCompletedAssignments() {
         SQLiteDatabase db = getWritableDatabase();
         long now = System.currentTimeMillis();
-        long oneFortyDaysMillis = 140L * 24L * 3600L * 1000L;
-        long cutoff = now - oneFortyDaysMillis;
-        // Purge completed assignments whose completion time is older than 140 days (full semester lifespan):
+        long thirtyDaysMillis = 30L * 24L * 3600L * 1000L;
+        long cutoff = now - thirtyDaysMillis;
+        // Purge completed assignments whose completion time is older than 30 days:
         db.delete("assignment_status", "(completed_at > 0 AND completed_at < ?) OR (completed_at = 0 AND due_timestamp > 0 AND (due_timestamp * 1000) < ?)", new String[]{String.valueOf(cutoff), String.valueOf(cutoff)});
     }
 

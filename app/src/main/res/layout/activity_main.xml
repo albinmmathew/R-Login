@@ -74,7 +74,7 @@
             android:paddingTop="22dp"
             android:paddingBottom="16dp">
 
-            <!-- M-WiFi Card -->
+            <!-- Campus Wi-Fi Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -112,7 +112,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="M-WiFi"
+                                android:text="Campus Wi-Fi"
                                 android:textSize="18sp"
                                 android:textStyle="bold" />
 
@@ -251,6 +251,30 @@
                             android:textColor="#FFFFFF"
                             android:text="Attendance" />
                     </LinearLayout>
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:layout_marginTop="8dp">
+
+                        <Button
+                            android:id="@+id/m_fedena"
+                            style="?attr/materialButtonTonalStyle"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:text="Marksheet" />
+
+                        <Button
+                            android:id="@+id/t_fedena"
+                            style="?attr/materialButtonTonalStyle"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="Absences" />
+                    </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
@@ -339,6 +363,14 @@
                             android:textColor="#FFFFFF"
                             android:text="Assignments" />
                     </LinearLayout>
+
+                    <Button
+                        android:id="@+id/n_lms"
+                        style="?attr/materialButtonTonalStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="Course Notes &amp; Materials" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

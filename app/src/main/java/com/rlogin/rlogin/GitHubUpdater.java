@@ -7,6 +7,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.ColorStateList;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
@@ -22,7 +23,6 @@ import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
@@ -35,9 +35,9 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
+import java.net.URI;
 import java.net.URL;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Locale;
 
 public class GitHubUpdater {
     private static final String GITHUB_RELEASES_API = "https://api.github.com/repos/albinmmathew/R-Login/releases/latest";
@@ -56,14 +56,45 @@ public class GitHubUpdater {
         return createThemedDialog(context, view);
     }
 
+    private static boolean isActivityAlive(Context context) {
+        if (!(context instanceof Activity)) return false;
+        Activity activity = (Activity) context;
+        return !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+    private static void showModalStatus(Context context, View view, String message, String fallbackToast) {
+        if (!isActivityAlive(context)) return;
+        if (view != null) {
+            ProgressBar progress = view.findViewById(R.id.progress_checking);
+            if (progress != null) progress.setVisibility(View.GONE);
+
+            TextView statusMsg = view.findViewById(R.id.txt_status_message);
+            if (statusMsg != null) {
+                statusMsg.setVisibility(View.VISIBLE);
+                statusMsg.setText(message);
+            }
+
+            Button btnNeg = view.findViewById(R.id.btn_negative);
+            if (btnNeg != null) {
+                btnNeg.setText(ThemeManager.isBrutalist(context) ? "CLOSE" : "Close");
+            }
+
+            View btnPos = view.findViewById(R.id.btn_positive);
+            if (btnPos != null) btnPos.setVisibility(View.GONE);
+        } else if (fallbackToast != null) {
+            AppSnackbar.showShort(context, fallbackToast);
+        }
+    }
+
     public static void checkForUpdates(Context context, boolean showModalImmediately) {
         String currentVersion = BuildConfig.VERSION_NAME;
 
         final AlertDialog[] liveDialog = new AlertDialog[1];
         final View[] dialogView = new View[1];
 
-        if (showModalImmediately && context instanceof Activity) {
+        if (showModalImmediately && isActivityAlive(context)) {
             ((Activity) context).runOnUiThread(() -> {
+                if (!isActivityAlive(context)) return;
                 boolean isBrutalist = ThemeManager.isBrutalist(context);
                 int layoutId = isBrutalist ? R.layout.dialog_update : R.layout.dialog_classic;
                 View v = LayoutInflater.from(context).inflate(layoutId, null);
@@ -104,11 +135,11 @@ public class GitHubUpdater {
             });
         }
 
-        ExecutorService executor = Executors.newSingleThreadExecutor();
-        executor.execute(() -> {
+        AppExecutors.networkIO().execute(() -> {
+            HttpURLConnection conn = null;
             try {
                 URL url = new URL(GITHUB_RELEASES_API);
-                HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+                conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setRequestProperty("Accept", "application/vnd.github.v3+json");
                 conn.setRequestProperty("User-Agent", "R-Login-Android-App");
@@ -144,11 +175,12 @@ public class GitHubUpdater {
                     final String finalApkUrl = apkDownloadUrl;
                     String latestVersion = tagName.replaceAll("[^0-9.]", "");
 
-                    Db db = new Db(context);
-                    if (isNewerVersion(latestVersion, currentVersion) && finalApkUrl != null) {
+                    Db db = Db.getInstance(context);
+                    if (isNewerVersion(latestVersion, currentVersion) && isTrustedReleaseApkUrl(finalApkUrl)) {
                         db.saveReleaseCache("PENDING", tagName, body, finalApkUrl);
-                        if (context instanceof Activity) {
+                        if (isActivityAlive(context)) {
                             ((Activity) context).runOnUiThread(() -> {
+                                if (!isActivityAlive(context)) return;
                                 if (liveDialog[0] != null && liveDialog[0].isShowing() && dialogView[0] != null) {
                                     populateUpdateDialog(context, dialogView[0], liveDialog[0], tagName, body, finalApkUrl);
                                 } else {
@@ -160,89 +192,37 @@ public class GitHubUpdater {
                         // User is on the latest version or beyond!
                         db.saveReleaseCache("CURRENT", tagName, body, finalApkUrl);
                         db.clearPendingRelease();
-                        if (showModalImmediately && context instanceof Activity) {
+                        if (showModalImmediately && isActivityAlive(context)) {
                             ((Activity) context).runOnUiThread(() -> {
                                 boolean isBrutalist = ThemeManager.isBrutalist(context);
-                                if (dialogView[0] != null) {
-                                    View v = dialogView[0];
-                                    ProgressBar progress = v.findViewById(R.id.progress_checking);
-                                    if (progress != null) progress.setVisibility(View.GONE);
-
-                                    TextView statusMsg = v.findViewById(R.id.txt_status_message);
-                                    if (statusMsg != null) {
-                                        statusMsg.setVisibility(View.VISIBLE);
-                                        statusMsg.setText(isBrutalist ?
-                                                "YOU ARE ON THE LATEST VERSION!\nv" + currentVersion + " is up to date." :
-                                                "You are on the latest version!\nv" + currentVersion + " is up to date.");
-                                    }
-
-                                    Button btnNeg = v.findViewById(R.id.btn_negative);
-                                    if (btnNeg != null) btnNeg.setText(isBrutalist ? "CLOSE" : "Close");
-
-                                    View btnPos = v.findViewById(R.id.btn_positive);
-                                    if (btnPos != null) btnPos.setVisibility(View.GONE);
-                                }
+                                String msg = isBrutalist
+                                        ? "YOU ARE ON THE LATEST VERSION!\nv" + currentVersion + " is up to date."
+                                        : "You are on the latest version!\nv" + currentVersion + " is up to date.";
+                                showModalStatus(context, dialogView[0], msg, null);
                             });
                         }
                     }
-                } else if (showModalImmediately) {
-                    if (context instanceof Activity) {
-                        ((Activity) context).runOnUiThread(() -> {
-                            boolean isBrutalist = ThemeManager.isBrutalist(context);
-                            if (dialogView[0] != null) {
-                                View v = dialogView[0];
-                                ProgressBar progress = v.findViewById(R.id.progress_checking);
-                                if (progress != null) progress.setVisibility(View.GONE);
-
-                                TextView statusMsg = v.findViewById(R.id.txt_status_message);
-                                if (statusMsg != null) {
-                                    statusMsg.setVisibility(View.VISIBLE);
-                                    statusMsg.setText(isBrutalist ?
-                                            "COULD NOT REACH GITHUB.\nPlease try again later." :
-                                            "Could not reach GitHub.\nPlease check your connection and try again.");
-                                }
-
-                                Button btnNeg = v.findViewById(R.id.btn_negative);
-                                if (btnNeg != null) btnNeg.setText(isBrutalist ? "CLOSE" : "Close");
-
-                                View btnPos = v.findViewById(R.id.btn_positive);
-                                if (btnPos != null) btnPos.setVisibility(View.GONE);
-                            } else {
-                                Toast.makeText(context, "Unable to check for updates right now.", Toast.LENGTH_SHORT).show();
-                            }
-                        });
-                    }
-                }
-                conn.disconnect();
-            } catch (Exception e) {
-                if (showModalImmediately && context instanceof Activity) {
+                } else if (showModalImmediately && isActivityAlive(context)) {
                     ((Activity) context).runOnUiThread(() -> {
                         boolean isBrutalist = ThemeManager.isBrutalist(context);
-                        if (dialogView[0] != null) {
-                            View v = dialogView[0];
-                            ProgressBar progress = v.findViewById(R.id.progress_checking);
-                            if (progress != null) progress.setVisibility(View.GONE);
-
-                            TextView statusMsg = v.findViewById(R.id.txt_status_message);
-                            if (statusMsg != null) {
-                                statusMsg.setVisibility(View.VISIBLE);
-                                statusMsg.setText(isBrutalist ?
-                                        "UPDATE CHECK FAILED\n" + e.getLocalizedMessage() :
-                                        "Update check failed:\n" + e.getLocalizedMessage());
-                            }
-
-                            Button btnNeg = v.findViewById(R.id.btn_negative);
-                            if (btnNeg != null) btnNeg.setText(isBrutalist ? "CLOSE" : "Close");
-
-                            View btnPos = v.findViewById(R.id.btn_positive);
-                            if (btnPos != null) btnPos.setVisibility(View.GONE);
-                        } else {
-                            Toast.makeText(context, "Update check failed: " + e.getLocalizedMessage(), Toast.LENGTH_SHORT).show();
-                        }
+                        String msg = isBrutalist
+                                ? "COULD NOT REACH GITHUB.\nPlease try again later."
+                                : "Could not reach GitHub.\nPlease check your connection and try again.";
+                        showModalStatus(context, dialogView[0], msg, "Unable to check for updates right now.");
+                    });
+                }
+            } catch (Exception e) {
+                if (showModalImmediately && isActivityAlive(context)) {
+                    ((Activity) context).runOnUiThread(() -> {
+                        boolean isBrutalist = ThemeManager.isBrutalist(context);
+                        String msg = isBrutalist
+                                ? "UPDATE CHECK FAILED\n" + e.getLocalizedMessage()
+                                : "Update check failed:\n" + e.getLocalizedMessage();
+                        showModalStatus(context, dialogView[0], msg, "Update check failed: " + e.getLocalizedMessage());
                     });
                 }
             } finally {
-                executor.shutdown();
+                if (conn != null) conn.disconnect();
             }
         });
     }
@@ -353,6 +333,42 @@ public class GitHubUpdater {
         dialog.show();
     }
 
+    public static boolean isTrustedReleaseApkUrl(String urlStr) {
+        if (urlStr == null || urlStr.trim().isEmpty()) return false;
+        try {
+            URI uri = URI.create(urlStr.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme())) return false;
+            String host = uri.getHost();
+            if (host == null) return false;
+            String lowerHost = host.toLowerCase(Locale.ROOT);
+            if ("github.com".equals(lowerHost)) {
+                String path = uri.getPath();
+                return path != null && path.startsWith("/albinmmathew/R-Login/releases/");
+            }
+            return "objects.githubusercontent.com".equals(lowerHost)
+                    || "release-assets.githubusercontent.com".equals(lowerHost);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String escapeHtml(String text) {
+        if (text == null) return "";
+        StringBuilder sb = new StringBuilder(text.length());
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            switch (c) {
+                case '&': sb.append("&amp;"); break;
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&#39;"); break;
+                default: sb.append(c); break;
+            }
+        }
+        return sb.toString();
+    }
+
     public static CharSequence formatMarkdown(String text) {
         if (text == null || text.trim().isEmpty()) {
             return "";
@@ -362,21 +378,21 @@ public class GitHubUpdater {
         for (String line : lines) {
             String trimmed = line.trim();
             if (trimmed.startsWith("### ")) {
-                html.append("<br><b>").append(trimmed.substring(4)).append("</b><br>");
+                html.append("<br><b>").append(escapeHtml(trimmed.substring(4))).append("</b><br>");
             } else if (trimmed.startsWith("## ")) {
-                html.append("<br><b><big>").append(trimmed.substring(3)).append("</big></b><br>");
+                html.append("<br><b><big>").append(escapeHtml(trimmed.substring(3))).append("</big></b><br>");
             } else if (trimmed.startsWith("# ")) {
-                html.append("<b><big><big>").append(trimmed.substring(2)).append("</big></big></b><br>");
+                html.append("<b><big><big>").append(escapeHtml(trimmed.substring(2))).append("</big></big></b><br>");
             } else if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
-                html.append("&nbsp;&nbsp;•&nbsp;").append(trimmed.substring(2)).append("<br>");
+                html.append("&nbsp;&nbsp;•&nbsp;").append(escapeHtml(trimmed.substring(2))).append("<br>");
             } else if (!trimmed.isEmpty()) {
-                html.append(trimmed).append("<br>");
+                html.append(escapeHtml(trimmed)).append("<br>");
             } else {
                 html.append("<br>");
             }
         }
         String processed = html.toString()
-                .replaceAll("\\[([^\\]]+)\\]\\((https?://[^\\)]+)\\)", "<a href=\"$2\">$1</a>")
+                .replaceAll("\\[([^\\]]+)\\]\\((https://[^\\s\\)\"<>]+)\\)", "<a href=\"$2\">$1</a>")
                 .replaceAll("\\*\\*(.*?)\\*\\*", "<b>$1</b>")
                 .replaceAll("\\*(.*?)\\*", "<i>$1</i>");
 
@@ -388,6 +404,10 @@ public class GitHubUpdater {
     }
 
     public static void startApkDownload(Context context, String apkUrl) {
+        if (!isTrustedReleaseApkUrl(apkUrl)) {
+            AppSnackbar.showLong(context, "Untrusted update download URL blocked.");
+            return;
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             if (!context.getPackageManager().canRequestPackageInstalls()) {
                 boolean isBrutalist = ThemeManager.isBrutalist(context);
@@ -440,7 +460,7 @@ public class GitHubUpdater {
             }
         }
 
-        Toast.makeText(context, "Starting download...", Toast.LENGTH_SHORT).show();
+        AppSnackbar.showShort(context, "Starting download...");
 
         try {
             File downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
@@ -457,7 +477,8 @@ public class GitHubUpdater {
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(true);
 
-            DownloadManager manager = (DownloadManager) context.getSystemService(Context.DOWNLOAD_SERVICE);
+            final Context appCtx = context.getApplicationContext();
+            DownloadManager manager = (DownloadManager) appCtx.getSystemService(Context.DOWNLOAD_SERVICE);
             if (manager != null) {
                 long downloadId = manager.enqueue(request);
 
@@ -467,22 +488,37 @@ public class GitHubUpdater {
                         long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
                         if (id == downloadId) {
                             try {
-                                c.unregisterReceiver(this);
+                                appCtx.unregisterReceiver(this);
                             } catch (Exception ignored) {}
-                            installApk(c, destinationFile);
+                            boolean succeeded = false;
+                            try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(downloadId))) {
+                                if (cursor != null && cursor.moveToFirst()) {
+                                    int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                                    succeeded = statusCol >= 0
+                                            && cursor.getInt(statusCol) == DownloadManager.STATUS_SUCCESSFUL;
+                                }
+                            } catch (Exception ignored) {}
+                            if (succeeded) {
+                                installApk(appCtx, destinationFile);
+                            } else {
+                                if (destinationFile.exists()) {
+                                    destinationFile.delete();
+                                }
+                                AppSnackbar.showLong(appCtx, "Update download failed or was cancelled.");
+                            }
                         }
                     }
                 };
 
                 ContextCompat.registerReceiver(
-                        context,
+                        appCtx,
                         onComplete,
                         new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
                         ContextCompat.RECEIVER_NOT_EXPORTED
                 );
             }
         } catch (Exception e) {
-            Toast.makeText(context, "Download failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            AppSnackbar.showLong(context, "Download failed: " + e.getMessage());
         }
     }
 
@@ -504,7 +540,7 @@ public class GitHubUpdater {
         try {
             context.startActivity(install);
         } catch (Exception e) {
-            Toast.makeText(context, "Unable to launch installer: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            AppSnackbar.showLong(context, "Unable to launch installer: " + e.getMessage());
         }
     }
 }

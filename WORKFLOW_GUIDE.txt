@@ -1,0 +1,106 @@
+================================================================================
+R-LOGIN WORKFLOW EXECUTION GUIDE
+Current Architecture & Execution Scenarios (v3-dev / Upcoming v3.1.0)
+================================================================================
+
+1. WORKFLOW 1: CAMPUS WI-FI LOGIN (DASHBOARD, WIDGET, QS TILE & AUTO-CONNECT)
+--------------------------------------------------------------------------------
+Entry Points:
+- Dashboard "Connect" button in MainActivity (`setup("WIFI", ...)`)
+- Notification Shade Quick Settings Tile (`QuickLoginTileService`)
+- Home Screen 1x1 Widget (`QuickLoginWidgetProvider`)
+- Automatic Wi-Fi Connect listener (`WifiAutoConnectManager`)
+
+Credential Lookup:
+- Each entry point reads `app.db` via `Db` for site `"WIFI"`, checks that both username and encrypted password are present, and decrypts the password in-memory via `Crypt.dec()`.
+- If unconfigured from MainActivity, the user is redirected to `EditActivity`.
+- From QuickLoginTileService or QuickLoginWidgetProvider, `StatusNotifier.notifyError()` shows a silent notification (channel `rlogin_status_channel`, ID `1001`) and triggers an error double-buzz vibration.
+
+Background Captive Portal Execution (`Net.loginWifi`):
+- Inspects `ConnectivityManager.getAllNetworks()` for a Wi-Fi or Ethernet transport `Network`.
+- If on cellular with no Wi-Fi interface, aborts with a clear Wi-Fi-required status.
+- Builds URL-encoded POST form payload (`mode=191`, `username`, `password`, `a=<timestamp>`, `producttype=0`) for `http://172.16.0.20:8090/login.xml`.
+- Opens the connection bound directly to the `wifiNetwork` interface (`wifiNetwork.openConnection(url)`) so Android does not route captive portal traffic over mobile data.
+- Evaluates XML response:
+  - `"LIVE"`: Calls `cm.reportNetworkConnectivity(wifiNetwork, true)` and triggers success callback / 1 crisp haptic tick (`StatusNotifier.vibrate(ctx, true)`).
+  - `"LOGIN"` / `"REJECTED"`: Reports `"Login rejected"`.
+  - Timeout/network error: Reports `"Could not reach gateway 172.16.0.20"`.
+
+
+2. WORKFLOW 2: CREDENTIAL VAULT, DEVICE LOCK & SESSION FLUSH (`EditActivity`)
+--------------------------------------------------------------------------------
+Lockscreen Verification (`DeviceAuth`):
+- When opening `EditActivity` for a service that already has saved credentials (`hasExistingKey == true`), `card_form` stays hidden behind `card_lock_gate`.
+- `DeviceAuth.authenticate()` invokes AndroidX `BiometricPrompt` (allowing strong/weak biometrics + PIN/pattern/password). If the device has no lockscreen set, access proceeds gracefully.
+- Upon authentication, `Db.getInstance(this).get(displayName)` + `Crypt.dec()` populate the form inputs inside a `FLAG_SECURE` window; a visibility toggle lets the user inspect the password. If `Crypt.enc()`/`dec()` fails, encryption fails closed and prompts re-entry rather than storing plaintext.
+
+Saving & Deleting Credentials (`SessionFlush`):
+- On Save: Encrypts the password via `Crypt.enc()`, saves `(site, username, ciphertext)` to `Db`, detects whether the username changed, and invokes `SessionFlush.flushProviderSession(...)`:
+  - Clears `PortalHttpClient` cookies for that portal host.
+  - If switching usernames (or deleting an account), wipes LMS/Moodle SQLite caches (`assignment_cache`, `assignment_status`, `course_list_cache`, `course_sections_cache`).
+  - Sends best-effort HTTP logout (`172.16.0.20:8090/logout.xml`, Fedena `/user/logout`, or Moodle `/login/logout.php`).
+  - Expires WebView cookies for that provider's origin on the main thread (wiping all WebStorage/cookies only on `flushAllSessions()`) before closing `EditActivity`.
+- On Delete: Confirms with `AlertDialog`, deletes the row from `acc`, disables Wi-Fi auto-login if `"WIFI"`, and runs a full `SessionFlush` with `clearLocalCaches = true`.
+
+
+3. WORKFLOW 3: INTEGRATED PORTAL BROWSER (`WebActivity`)
+--------------------------------------------------------------------------------
+Intent Hardening:
+- `MainActivity`, `MarksheetActivity`, `CourseNotesActivity`, `AssignmentActivity`, and `AbsenteeTimetableActivity` never pass plaintext passwords inside `Intent` extras.
+- Instead they pass `"site"`, `"cred_site"` (`"FEDENA"` or `"LMS"`), and `"url"`.
+- `WebActivity` reads and decrypts credentials locally via `Db.getInstance(this).getDecrypted(credSite)`.
+
+Execution:
+- Validates URL scheme (`PortalHttpClient.isHttpOrHttpsUrl`) and configures hardened `WebSettings` (`allowFileAccess=false`, `allowContentAccess=false`).
+- On the first `onPageFinished` matching the trusted HTTPS portal host (`PortalHttpClient.isTrustedPortalUrl`), injects escaped auto-fill JavaScript (`PortalHttpClient.buildPortalLoginJs`) and clicks submit.
+- Action bar includes back history navigation and `"Open in Browser"` (`WebActivity.openExternalBrowser` validating `http`/`https`).
+- Cleans up and destroys the `WebView` in `onDestroy()`.
+
+
+4. WORKFLOW 4: CONSOLIDATED ATTENDANCE & 75% BUNKER (`ReportActivity`)
+--------------------------------------------------------------------------------
+- `ReportActivity` reads `"FEDENA"` credentials via `Db.getDecrypted("FEDENA")`.
+- Loads `https://fedena.rajagiri.edu/attendance_reports/consolidated_attendance_report` in a hidden `WebView` with `@JavascriptInterface` `"Bridge"`.
+- Handles Fedena login redirect if needed (`loginJs`), navigates back to consolidated attendance, and executes `scrapeJs` to extract subject name, code, hours attended, percentage, duty-leave attended, and duty-leave percentage.
+- Computes `totalHeld = Math.round((attended / pct) * 100)` per subject.
+- `ReportAdapter` renders cards with a pinned `[ Without OD | With Duty Leave (OD) ]` toggle and computes live 75% bunker indicators (`ReportAdapter.computeBunkerText`) showing *"Safe to cut X class(es)"* or *"Attend next X class(es) for 75%"*.
+
+
+5. WORKFLOW 5: FEDENA ABSENCE LOG (`AbsenteeTimetableActivity`)
+--------------------------------------------------------------------------------
+Hidden WebView Flow:
+- Loads `https://fedena.rajagiri.edu/user/dashboard`, logs in with `"FEDENA"` credentials via `loginJs` if on login page (detecting `"Invalid username or password"` via `Bridge.onTimetableError`), and searches `document.documentElement.innerHTML` for `student_attendance/student/<id>` or `student/profile/<id>`.
+- Uses fallback discovery URLs (`/student_attendance`, `/attendance_reports/consolidated_attendance_report`) via `Bridge.onTimetableNextDiscovery()` / `advanceDiscovery()`, protected by a 25-second timeout and `onReceivedError`.
+- On `/student_attendance/student/<id>`, selects `All courses` and `Overall`, clicks `OK`, and polls `extract()` for summary metrics (`TOTAL WORKING HOURS`, `TOTAL PRESENT`, `PERCENTAGE`, `Last updated at`) and table rows (header-matched or `dd-MM-yyyy` row fallback).
+
+PrototypeJS Compatibility, Parsing & Single-Row Layout:
+- `AbsenteeTimetableParser.parseTimetableJson()` handles PrototypeJS's `Array.prototype.toJSON` double-encoded stringified `rows` JSON if `optJSONArray("rows")` returns null.
+- Normalizes times (`normalizeTiming`, `timingStartMinutes` treating afternoon 12h hours `< 7` as PM), builds sorted `HourSlot` columns (`H1..Hn`), and groups entries newest-date-first (`DayGroup`).
+- Supports **Day Strip** (`AbsenteeDayAdapter`, auto-fitting up to 8 slots across one row edge-to-edge), **Matrix** (`TableLayout` with `compactFit` column shrinking and `dd-MM-yy` dates), **Course Filter** picker dialog, and slot detail modals (`AppDialog`).
+
+
+6. WORKFLOW 6: FEDENA MARKSHEET & GRADE VIEWER (`MarksheetActivity`)
+--------------------------------------------------------------------------------
+Direct HTTP Flow (No WebView Scraping):
+- `FedenaMarksheetClient` uses `PortalHttpClient` (shared `HttpURLConnection` + per-host `COOKIE_JAR`) to try an active session or perform a GET+POST form login to `https://fedena.rajagiri.edu/` with extracted `authenticity_token` CSRF protection.
+- Parses `/student_academics/student_exam_groups` using `FedenaHtmlParser.parseLinkList()`.
+- Selecting an examination in the themed picker dialog calls `fetchMarkStatement()`, extracting student metadata (`Name`, `Register Number`, `Programme`), dynamic multi-row `colspan`/`rowspan` mark tables via `FedenaHtmlParser.parseDynamicTable()`, and optional PDF report links.
+- `MarksheetAdapter` shows expandable cards with Internal, External, and Total scores; tapping Download PDF saves the file to `externalFilesDir/Downloads/marksheets/` and opens it via `FileProvider` (falling back to `WebActivity` if the server returns HTML login redirect).
+
+
+7. WORKFLOW 7: MOODLE ASSIGNMENTS TRACKER (`AssignmentActivity`)
+--------------------------------------------------------------------------------
+- Immediately loads cached assignment JSON from `Db.getAssignmentCache()` (`assignment_cache` table) while running `Db.cleanupOldCompletedAssignments()` (30-day retention).
+- In the background, calls `MoodleApiClient.fetchAssignmentsJson()` directly via `PortalHttpClient`:
+  1. Logs into `https://lms.rajagiri.edu/login/index.php` using extracted `logintoken`, fetches `sesskey` from `/my/`, and POSTs AJAX RPC `core_calendar_get_action_events_by_timesort` (past 30 days onward).
+  2. Obtains a Moodle Mobile Web Service token (`POST /login/token.php`, `service=moodle_mobile_app`), checks `mod_assign_get_assignments` for additional deadlines, and verifies submission statuses via parallel 4-thread `mod_assign_get_submission_status` calls.
+- Classifies assignments across 6 urgency states (`AssignmentItem`), tracks manual/auto completions in `assignment_status` (preserving Undo via Snackbar, sorting Completed newest-due-first), and opens tasks in `WebActivity`.
+
+
+8. WORKFLOW 8: MOODLE COURSE NOTES & OFFLINE MATERIALS (`CourseNotesActivity`)
+--------------------------------------------------------------------------------
+- Reads `"LMS"` credentials via `Db.getDecrypted("LMS")`, authenticates with `MoodleApiClient.obtainWsToken()`, resolves `userid` via `core_webservice_get_site_info`, and fetches enrolled courses via `core_enrol_get_users_courses`.
+- Caches course list JSON (`course_list_cache`) and per-course section JSON (`course_sections_cache`) in `Db` for offline browsing with an offline status banner fallback.
+- Selecting a course loads `core_course_get_contents`, filters visible `resource`, `folder`, `url`, and `page` modules into collapsible `CourseSectionAdapter` sections.
+- Supports local downloads into `externalFilesDir/Downloads/course_notes/`, MIME/extension inference, deleting cached files, and opening files via `FileProvider` (or opening external URLs / HTML responses).
+================================================================================

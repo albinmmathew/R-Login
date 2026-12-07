@@ -6,15 +6,10 @@ import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -62,22 +57,13 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
     private TextView txtEmptyTitle;
     private TextView txtEmptyDesc;
 
-    private WebView hiddenWebView;
     private Db db;
 
     private String user;
     private String pass;
-    private boolean autoLoggedIn = false;
-    private boolean scraped = false;
+    private boolean isFetching = false;
 
     private final List<AssignmentItem> allAssignments = new ArrayList<>();
-
-    public class Bridge {
-        @JavascriptInterface
-        public void onAssignmentsData(String json) {
-            runOnUiThread(() -> handleAssignmentsJson(json));
-        }
-    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -92,10 +78,11 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
 
         setContentView(ThemeManager.isBrutalist(this) ? R.layout.activity_assignment_brutalist : R.layout.activity_assignment);
 
-        db = new Db(this);
+        db = Db.getInstance(this);
         db.cleanupOldCompletedAssignments();
-        user = getIntent().getStringExtra("user");
-        pass = getIntent().getStringExtra("pass");
+        String[] creds = db.getDecrypted("LMS");
+        user = creds != null ? creds[0] : "";
+        pass = creds != null ? creds[1] : "";
 
         initViews();
         loadCachedData();
@@ -143,12 +130,6 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
         layoutEmpty = findViewById(R.id.layout_empty);
         txtEmptyTitle = findViewById(R.id.txt_empty_title);
         txtEmptyDesc = findViewById(R.id.txt_empty_desc);
-
-        hiddenWebView = findViewById(R.id.hidden_web_view);
-        WebSettings ws = hiddenWebView.getSettings();
-        ws.setJavaScriptEnabled(true);
-        ws.setDomStorageEnabled(true);
-        hiddenWebView.addJavascriptInterface(new Bridge(), "Bridge");
     }
 
     private void loadCachedData() {
@@ -160,10 +141,14 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
 
     private void startFetch() {
         if (user == null || pass == null || user.isEmpty() || pass.isEmpty()) {
-            Toast.makeText(this, "LMS credentials not found", Toast.LENGTH_SHORT).show();
+            AppSnackbar.showShort(this, "LMS credentials not found");
             if (swipeRefresh.isRefreshing()) swipeRefresh.setRefreshing(false);
             return;
         }
+        if (isFetching) {
+            return;
+        }
+        isFetching = true;
 
         if (allAssignments.isEmpty()) {
             layoutLoading.setVisibility(View.VISIBLE);
@@ -172,232 +157,36 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
             layoutEmpty.setVisibility(View.GONE);
         }
 
-        autoLoggedIn = false;
-        scraped = false;
-
-        String u = user.replace("'", "\\'").replace("\"", "\\\"");
-        String p = pass.replace("'", "\\'").replace("\"", "\\\"");
-
-        String loginJs = "javascript:(function(){" +
-                "var u=document.querySelector('#user_username, input[name=\"user[username]\"], input[name=\"username\"], #username, input[type=\"text\"]');" +
-                "var p=document.querySelector('#user_password, input[name=\"user[password]\"], input[name=\"password\"], #password, input[type=\"password\"]');" +
-                "var s=document.querySelector('input[type=\"submit\"], button[type=\"submit\"], input[name=\"commit\"], #loginbtn');" +
-                "if(u && p && s){" +
-                "  u.value='" + u + "';" +
-                "  p.value='" + p + "';" +
-                "  s.click();" +
-                "}" +
-                "})();";
-
-        String scrapeJs = "javascript:(function(){" +
-                "function send(items){" +
-                "  if(window.Bridge && window.Bridge.onAssignmentsData){" +
-                "    window.Bridge.onAssignmentsData(JSON.stringify(items));" +
-                "  }" +
-                "}" +
-                "function parseMoodleDate(str){" +
-                "  if(!str) return 0;" +
-                "  var s = str.trim();" +
-                "  if(s === '-' || s.toLowerCase().indexOf('no due') > -1) return 0;" +
-                "  var d = Date.parse(s);" +
-                "  if(!isNaN(d)) return Math.floor(d / 1000);" +
-                "  var clean = s.replace(/^[A-Za-z]+,\\s*/, '').replace(/,/g, '');" +
-                "  var d2 = Date.parse(clean);" +
-                "  if(!isNaN(d2)) return Math.floor(d2 / 1000);" +
-                "  return 0;" +
-                "}" +
-                "var sesskey = (window.M && window.M.cfg && window.M.cfg.sesskey) || '';" +
-                "if(!sesskey){" +
-                "  var input = document.querySelector('input[name=\"sesskey\"]');" +
-                "  if(input) sesskey = input.value;" +
-                "}" +
-                "var courses = [];" +
-                "var cSeen = {};" +
-                "function addCourse(id, name){" +
-                "  if(id && id !== '1' && id !== '0' && !cSeen[id]){" +
-                "    cSeen[id] = true;" +
-                "    courses.push({ id: id, fullname: name || ('Course ' + id) });" +
-                "  }" +
-                "}" +
-                "var cSelect = document.querySelector('select.cal_courses_flt, select[name=\"course\"], select#calendar-course-filter-1');" +
-                "if(cSelect){" +
-                "  cSelect.querySelectorAll('option').forEach(function(o){ addCourse(o.value, o.textContent.trim()); });" +
-                "}" +
-                "document.querySelectorAll('a[href*=\"/course/view.php?id=\"]').forEach(function(cl){" +
-                "  var m = cl.href.match(/id=(\\d+)/);" +
-                "  if(m) addCourse(m[1], cl.textContent.trim());" +
-                "});" +
-                "var assignmentMap = {};" +
-                "var from = Math.floor(Date.now() / 1000) - (14 * 86400);" +
-                "var to = Math.floor(Date.now() / 1000) + (90 * 86400);" +
-                "var calPromise = Promise.resolve();" +
-                "if(sesskey){" +
-                "  var calPayload = [{ index: 0, methodname: 'core_calendar_get_action_events_by_timesort', args: { timesortfrom: from, timesortto: to, limitnum: 100 } }];" +
-                "  calPromise = fetch('/lib/ajax/service.php?sesskey=' + sesskey + '&info=core_calendar_get_action_events_by_timesort', {" +
-                "    method: 'POST'," +
-                "    headers: {'Content-Type': 'application/json'}," +
-                "    body: JSON.stringify(calPayload)" +
-                "  })" +
-                "  .then(function(r){ return r.json(); })" +
-                "  .then(function(res){" +
-                "    if(res && res[0] && !res[0].error && res[0].data && res[0].data.events){" +
-                "      var evs = res[0].data.events;" +
-                "      for(var i=0; i<evs.length; i++){" +
-                "        var ev = evs[i];" +
-                "        var act = ev.action || {};" +
-                "        var isSub = false;" +
-                "        if(act.actionable === false) isSub = true;" +
-                "        if(act.name && act.name.toLowerCase().indexOf('view') > -1) isSub = true;" +
-                "        var crs = (ev.course && (ev.course.fullname || ev.course.shortname)) || '';" +
-                "        var mUrl = act.url || ev.url || '';" +
-                "        var idM = mUrl.match(/id=(\\d+)/);" +
-                "        var aId = idM ? idM[1] : ('' + (ev.id || ev.instance || i));" +
-                "        assignmentMap[aId] = {" +
-                "          id: aId," +
-                "          title: ev.activityname || ev.name || ''," +
-                "          courseName: crs," +
-                "          dueTimestamp: ev.timesort || 0," +
-                "          formattedDueDate: ev.formattedtime || ''," +
-                "          submissionUrl: mUrl," +
-                "          activityType: ev.modulename || 'assign'," +
-                "          isSubmitted: isSub" +
-                "        };" +
-                "      }" +
-                "    }" +
-                "  })" +
-                "  .catch(function(e){});" +
-                "}" +
-                "var courseDiscoveryPromise = calPromise.then(function(){" +
-                "  if(courses.length > 0) return Promise.resolve();" +
-                "  if(!sesskey) return Promise.resolve();" +
-                "  var crsPayload = [{ index: 0, methodname: 'core_course_get_enrolled_courses_by_timeline_classification', args: { offset: 0, limit: 50, classification: 'all', sort: 'fullname' } }];" +
-                "  return fetch('/lib/ajax/service.php?sesskey=' + sesskey + '&info=core_course_get_enrolled_courses_by_timeline_classification', {" +
-                "    method: 'POST'," +
-                "    headers: {'Content-Type': 'application/json'}," +
-                "    body: JSON.stringify(crsPayload)" +
-                "  })" +
-                "  .then(function(r){ return r.json(); })" +
-                "  .then(function(res){" +
-                "    if(res && res[0] && !res[0].error && res[0].data && res[0].data.courses){" +
-                "      var clist = res[0].data.courses;" +
-                "      for(var ci=0; ci<clist.length; ci++){" +
-                "        addCourse('' + clist[ci].id, clist[ci].fullname || clist[ci].shortname);" +
-                "      }" +
-                "    }" +
-                "  })" +
-                "  .catch(function(e){});" +
-                "});" +
-                "courseDiscoveryPromise.then(function(){" +
-                "  if(courses.length === 0){" +
-                "    var list = [];" +
-                "    for(var k in assignmentMap){ list.push(assignmentMap[k]); }" +
-                "    send(list);" +
-                "    return;" +
-                "  }" +
-                "  var coursePromises = courses.map(function(c){" +
-                "    return fetch('/mod/assign/index.php?id=' + c.id)" +
-                "      .then(function(cr){ return cr.text(); })" +
-                "      .then(function(html){" +
-                "        var parser = new DOMParser();" +
-                "        var doc = parser.parseFromString(html, 'text/html');" +
-                "        var courseName = c.fullname || '';" +
-                "        var bc = doc.querySelector('.breadcrumb, ol.breadcrumb');" +
-                "        if(bc){" +
-                "          var bcLinks = bc.querySelectorAll('a[href*=\"/course/view.php\"]');" +
-                "          if(bcLinks.length > 0){" +
-                "            courseName = bcLinks[bcLinks.length - 1].textContent.trim();" +
-                "          }" +
-                "        }" +
-                "        var rows = doc.querySelectorAll('table.generaltable tr');" +
-                "        for(var r=0; r<rows.length; r++){" +
-                "          var a = rows[r].querySelector('a[href*=\"/mod/assign/view.php?id=\"]');" +
-                "          if(!a) continue;" +
-                "          var title = a.textContent.trim();" +
-                "          var link = a.href;" +
-                "          var idM = link.match(/id=(\\d+)/);" +
-                "          var aId = idM ? idM[1] : (title + link);" +
-                "          var tds = rows[r].querySelectorAll('td');" +
-                "          var dateStr = '';" +
-                "          var dueTs = 0;" +
-                "          var statusStr = '';" +
-                "          for(var d=0; d<tds.length; d++){" +
-                "            if(tds[d].contains(a)) continue;" +
-                "            var cellText = tds[d].textContent.trim();" +
-                "            var clow = cellText.toLowerCase();" +
-                "            if(clow.indexOf('submit') > -1 || (clow.indexOf('grade') > -1 && clow.indexOf('not graded') === -1)){" +
-                "              statusStr = cellText;" +
-                "            } else {" +
-                "              var ts = parseMoodleDate(cellText);" +
-                "              if(ts > 0){" +
-                "                dueTs = ts;" +
-                "                dateStr = cellText;" +
-                "              } else if(dueTs === 0 && (clow === '-' || clow.indexOf('no due') > -1)){" +
-                "                dateStr = cellText;" +
-                "              }" +
-                "            }" +
-                "          }" +
-                "          var isSub = false;" +
-                "          var sl = statusStr.toLowerCase();" +
-                "          if(sl.indexOf('submitted') > -1 || sl.indexOf('graded') > -1){" +
-                "            isSub = true;" +
-                "          }" +
-                "          if(assignmentMap[aId]){" +
-                "            assignmentMap[aId].isSubmitted = isSub;" +
-                "            if(courseName) assignmentMap[aId].courseName = courseName;" +
-                "            if(dueTs > 0){" +
-                "              assignmentMap[aId].dueTimestamp = dueTs;" +
-                "              assignmentMap[aId].formattedDueDate = dateStr;" +
-                "            }" +
-                "          } else {" +
-                "            assignmentMap[aId] = {" +
-                "              id: aId," +
-                "              title: title," +
-                "              courseName: courseName || 'General / Course Work'," +
-                "              dueTimestamp: dueTs," +
-                "              formattedDueDate: dueTs > 0 ? dateStr : 'No Set Deadline'," +
-                "              submissionUrl: link," +
-                "              activityType: 'assign'," +
-                "              isSubmitted: isSub" +
-                "            };" +
-                "          }" +
-                "        }" +
-                "      })" +
-                "      .catch(function(e){});" +
-                "  });" +
-                "  Promise.all(coursePromises).then(function(){" +
-                "    var list = [];" +
-                "    for(var k in assignmentMap){ list.push(assignmentMap[k]); }" +
-                "    send(list);" +
-                "  });" +
-                "})" +
-                ".catch(function(err){" +
-                "  var list = [];" +
-                "  for(var k in assignmentMap){ list.push(assignmentMap[k]); }" +
-                "  send(list);" +
-                "});" +
-                "})();";
-
-        hiddenWebView.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onPageFinished(WebView view, String loadedUrl) {
-                super.onPageFinished(view, loadedUrl);
-
-                if (loadedUrl != null && loadedUrl.contains("login")) {
-                    if (!autoLoggedIn) {
-                        autoLoggedIn = true;
-                        view.evaluateJavascript(loginJs, null);
+        AppExecutors.networkIO().execute(() -> {
+            try {
+                String json = MoodleApiClient.fetchAssignmentsJson(
+                        user, pass, msg -> runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) txtLoading.setText(msg);
+                        }));
+                runOnUiThread(() -> {
+                    isFetching = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    handleAssignmentsJson(json);
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    isFetching = false;
+                    if (isFinishing() || isDestroyed()) return;
+                    if (swipeRefresh.isRefreshing()) {
+                        swipeRefresh.setRefreshing(false);
                     }
-                } else if (loadedUrl != null) {
-                    if (!scraped) {
-                        scraped = true;
-                        txtLoading.setText("Fetching upcoming assignment deadlines...");
-                        view.evaluateJavascript(scrapeJs, null);
+                    if (allAssignments.isEmpty()) {
+                        layoutLoading.setVisibility(View.GONE);
+                        String msg = e.getMessage() != null && !e.getMessage().isEmpty()
+                                ? e.getMessage()
+                                : "Please verify your LMS credentials and internet connection.";
+                        showEmptyState("Unable to Load Assignments", msg);
+                    } else {
+                        AppSnackbar.showShort(this, "Sync failed: " + e.getMessage());
                     }
-                }
+                });
             }
         });
-
-        hiddenWebView.loadUrl("https://lms.rajagiri.edu/my/");
     }
 
     private void handleAssignmentsJson(String json) {
@@ -477,11 +266,11 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
         int completed = 0;
 
         long now = System.currentTimeMillis();
-        long oneFortyDaysMillis = 140L * 24L * 3600L * 1000L;
+        long thirtyDaysMillis = 30L * 24L * 3600L * 1000L;
 
         for (AssignmentItem item : allAssignments) {
             if (item.isClosed()) {
-                if (item.getDueTimestamp() <= 0 || (now - item.getDueTimestamp() * 1000L) <= oneFortyDaysMillis || item.isManuallyClosed()) {
+                if (item.getDueTimestamp() <= 0 || (now - item.getDueTimestamp() * 1000L) <= thirtyDaysMillis || item.isManuallyClosed()) {
                     completed++;
                 }
             } else if (item.getState() == AssignmentItem.STATE_OVERDUE) {
@@ -499,13 +288,13 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
     private void applyFilter() {
         List<AssignmentItem> filtered = new ArrayList<>();
         long now = System.currentTimeMillis();
-        long oneFortyDaysMillis = 140L * 24L * 3600L * 1000L;
+        long thirtyDaysMillis = 30L * 24L * 3600L * 1000L;
 
         for (AssignmentItem item : allAssignments) {
             if (currentFilter == FILTER_COMPLETED) {
                 if (item.isClosed()) {
-                    // Retain completed assignments within 140 days (always retain manually closed tasks)
-                    if (item.getDueTimestamp() > 0 && (now - item.getDueTimestamp() * 1000L) > oneFortyDaysMillis && !item.isManuallyClosed()) {
+                    // Retain completed assignments within 30 days (always retain manually closed tasks)
+                    if (item.getDueTimestamp() > 0 && (now - item.getDueTimestamp() * 1000L) > thirtyDaysMillis && !item.isManuallyClosed()) {
                         continue;
                     }
                     filtered.add(item);
@@ -519,6 +308,20 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
                     filtered.add(item);
                 }
             }
+        }
+
+        if (currentFilter == FILTER_COMPLETED) {
+            Collections.sort(filtered, (a, b) -> {
+                if (a.getDueTimestamp() > 0 && b.getDueTimestamp() > 0) {
+                    return Long.compare(b.getDueTimestamp(), a.getDueTimestamp());
+                } else if (a.getDueTimestamp() > 0) {
+                    return -1;
+                } else if (b.getDueTimestamp() > 0) {
+                    return 1;
+                } else {
+                    return a.getTitle().compareToIgnoreCase(b.getTitle());
+                }
+            });
         }
 
         if (filtered.isEmpty()) {
@@ -552,9 +355,8 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
 
         Intent intent = new Intent(this, WebActivity.class);
         intent.putExtra("site", "LMS: " + item.getTitle());
+        intent.putExtra("cred_site", "LMS");
         intent.putExtra("url", targetUrl);
-        intent.putExtra("user", user);
-        intent.putExtra("pass", pass);
         startActivity(intent);
     }
 

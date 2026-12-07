@@ -59,8 +59,59 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Lock Gate Card (shown when existing credentials require device unlock) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_lock_gate"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="2dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Authentication Required"
+                        android:textSize="18sp"
+                        android:textStyle="bold"
+                        android:layout_marginBottom="8dp" />
+
+                    <TextView
+                        android:id="@+id/txt_lock_subtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Unlock with your phone PIN, pattern, password, or biometrics to view or update saved credentials."
+                        android:textSize="13sp"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:layout_marginBottom="20dp" />
+
+                    <Button
+                        android:id="@+id/btn_unlock"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Unlock"
+                        android:textSize="15sp"
+                        android:padding="12dp" />
+
+                    <Button
+                        android:id="@+id/btn_locked_back"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Go Back" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
             <!-- Main Inputs Card -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_form"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:cardCornerRadius="16dp"
@@ -79,7 +130,17 @@
                         android:text="Setup Credentials"
                         android:textSize="20sp"
                         android:textStyle="bold"
-                        android:layout_marginBottom="20dp" />
+                        android:layout_marginBottom="12dp" />
+
+                    <TextView
+                        android:id="@+id/txt_existing_hint"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:visibility="gone"
+                        android:text="Credentials saved. Saving new details will flush the previous session."
+                        android:textSize="12sp"
+                        android:textColor="?attr/colorPrimary"
+                        android:layout_marginBottom="16dp" />
 
                     <!-- Username Outlined Box -->
                     <com.google.android.material.textfield.TextInputLayout
@@ -124,6 +185,18 @@
                         android:text="Save Credentials"
                         android:textSize="16sp"
                         android:padding="12dp" />
+
+                    <!-- Delete Credentials Button -->
+                    <Button
+                        android:id="@+id/d_btn"
+                        style="?attr/materialButtonOutlinedStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:visibility="gone"
+                        android:text="Delete Saved Credentials"
+                        android:textColor="#D32F2F"
+                        app:strokeColor="#D32F2F" />
 
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
