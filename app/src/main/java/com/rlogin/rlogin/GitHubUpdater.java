@@ -23,7 +23,6 @@ import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
@@ -83,7 +82,7 @@ public class GitHubUpdater {
             View btnPos = view.findViewById(R.id.btn_positive);
             if (btnPos != null) btnPos.setVisibility(View.GONE);
         } else if (fallbackToast != null) {
-            Toast.makeText(context, fallbackToast, Toast.LENGTH_SHORT).show();
+            AppSnackbar.showShort(context, fallbackToast);
         }
     }
 
@@ -406,7 +405,7 @@ public class GitHubUpdater {
 
     public static void startApkDownload(Context context, String apkUrl) {
         if (!isTrustedReleaseApkUrl(apkUrl)) {
-            Toast.makeText(context, "Untrusted update download URL blocked.", Toast.LENGTH_LONG).show();
+            AppSnackbar.showLong(context, "Untrusted update download URL blocked.");
             return;
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -461,7 +460,7 @@ public class GitHubUpdater {
             }
         }
 
-        Toast.makeText(context, "Starting download...", Toast.LENGTH_SHORT).show();
+        AppSnackbar.showShort(context, "Starting download...");
 
         try {
             File downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
@@ -505,7 +504,7 @@ public class GitHubUpdater {
                                 if (destinationFile.exists()) {
                                     destinationFile.delete();
                                 }
-                                Toast.makeText(appCtx, "Update download failed or was cancelled.", Toast.LENGTH_LONG).show();
+                                AppSnackbar.showLong(appCtx, "Update download failed or was cancelled.");
                             }
                         }
                     }
@@ -519,7 +518,7 @@ public class GitHubUpdater {
                 );
             }
         } catch (Exception e) {
-            Toast.makeText(context, "Download failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            AppSnackbar.showLong(context, "Download failed: " + e.getMessage());
         }
     }
 
@@ -541,7 +540,7 @@ public class GitHubUpdater {
         try {
             context.startActivity(install);
         } catch (Exception e) {
-            Toast.makeText(context, "Unable to launch installer: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            AppSnackbar.showLong(context, "Unable to launch installer: " + e.getMessage());
         }
     }
 }

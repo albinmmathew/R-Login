@@ -6,7 +6,6 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.os.Handler;
 import android.os.Looper;
-import android.widget.Toast;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -35,7 +34,7 @@ public class Net {
 
     public static void loginWifi(Context ctx, String user, String pass, boolean isAuto, WifiLoginCallback callback) {
         if (!isAuto && callback == null) {
-            Toast.makeText(ctx, "Connecting to Campus Wi-Fi...", Toast.LENGTH_SHORT).show();
+            AppSnackbar.showShort(ctx, "Connecting to Campus Wi-Fi...");
         }
         AppExecutors.networkIO().execute(() -> {
             String msg;
@@ -105,8 +104,7 @@ public class Net {
                 }
             }
             if (msg != null && callback == null) {
-                String finalMsg = msg;
-                new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(ctx, finalMsg, Toast.LENGTH_LONG).show());
+                AppSnackbar.showLong(ctx, msg);
             }
             if (callback != null) {
                 boolean finalSuccess = success;

@@ -10,7 +10,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -142,7 +141,7 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
 
     private void startFetch() {
         if (user == null || pass == null || user.isEmpty() || pass.isEmpty()) {
-            Toast.makeText(this, "LMS credentials not found", Toast.LENGTH_SHORT).show();
+            AppSnackbar.showShort(this, "LMS credentials not found");
             if (swipeRefresh.isRefreshing()) swipeRefresh.setRefreshing(false);
             return;
         }
@@ -183,7 +182,7 @@ public class AssignmentActivity extends AppCompatActivity implements AssignmentA
                                 : "Please verify your LMS credentials and internet connection.";
                         showEmptyState("Unable to Load Assignments", msg);
                     } else {
-                        Toast.makeText(this, "Sync failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        AppSnackbar.showShort(this, "Sync failed: " + e.getMessage());
                     }
                 });
             }

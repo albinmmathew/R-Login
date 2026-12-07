@@ -57,8 +57,9 @@ If you are looking to install R-Login on your Android device:
 - **Intent Credential Hardening:** Dashboard launchers pass only the service key (`"FEDENA"`, `"LMS"`) via `Intent` extras; destination activities call `Db.getDecrypted(site)` directly in process memory. Unconfigured services redirect cleanly to credential setup.
 - **Session & Cache Isolation (`SessionFlush`):** Changing a username or deleting credentials sends best-effort portal logouts (`172.16.0.20:8090/logout.xml`, Fedena `/user/logout`, Moodle `/login/logout.php`), clears `PortalHttpClient` cookies and WebView cookies/storage, and purges stale Moodle caches.
 
-### 7. Settings Hub, Dynamic Themes & Self-Updater
+### 7. Settings Hub, Dynamic Themes, Switchable Icons & Self-Updater
 - **Dual Theme Engine (`ThemeManager`, `SettingsActivity`):** Switch dynamically between **Classic Navy** and **Neo-Brutalist** (Paros-inspired bold ink borders, hard shadows, and pastel surface tokens) across all activities, cards, and modals (`AppDialog`).
+- **Switchable App Launcher Icons (`AppIconManager`, `AppIconPickerHelper`):** Choose independently via a horizontal preview carousel in Settings from **Classic Light** (default), **Classic Dark**, **Neo Light**, and **Neo Dark** Portal Gate `R.` adaptive icons without altering the in-app theme.
 - **Night Mode Switcher:** System Default, Light Mode, and Dark Mode.
 - **In-App Updates (`GitHubUpdater`):** Checks `albinmmathew/R-Login` GitHub Releases, caches `CURRENT` / `PENDING` release notes in a 2-slot SQLite `release_cache` table, renders Markdown changelogs, and downloads/launches APK updates via `DownloadManager` + `FileProvider`.
 
@@ -69,8 +70,10 @@ If you are looking to install R-Login on your Android device:
 ```text
 com.rlogin.rlogin/
 ├── MainActivity.java              # Dashboard with credential status cards, quick triggers & auto-Wi-Fi toggle
-├── SettingsActivity.java          # Theme switcher, Night Mode, What's New, GitHub updater & About
+├── SettingsActivity.java          # Theme switcher, App Icon picker, Night Mode, What's New & GitHub updater
 ├── ThemeManager.java              # Centralized theme (Classic / Neo-Brutalist) and night mode controller
+├── AppIconManager.java            # PackageManager launcher alias switcher (4 Classic & Neo variants)
+├── AppIconPickerHelper.java       # Settings horizontal App Icon preview carousel binder
 ├── AppDialog.java                 # Unified themed modal dialog helper for Markdown info/details
 ├── EditActivity.java              # Credential vault locked via DeviceAuth with eye toggle & delete confirmation
 ├── DeviceAuth.java                # BiometricPrompt / device credential authentication wrapper

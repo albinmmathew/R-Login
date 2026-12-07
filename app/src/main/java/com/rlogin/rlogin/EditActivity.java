@@ -9,12 +9,12 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.snackbar.Snackbar;
 
 public class EditActivity extends AppCompatActivity {
     private Db db;
@@ -116,6 +116,12 @@ public class EditActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        AppSnackbar.showPending(this);
+    }
+
     private void showLockedState() {
         if (cardLockGate != null) cardLockGate.setVisibility(View.VISIBLE);
         if (cardForm != null) cardForm.setVisibility(View.GONE);
@@ -133,7 +139,7 @@ public class EditActivity extends AppCompatActivity {
             if (decrypted == null) {
                 pBox.setText("");
                 pBox.setHint("Re-enter password (key unavailable)");
-                Toast.makeText(this, "Saved encryption key unavailable. Please re-enter and save your password.", Toast.LENGTH_LONG).show();
+                AppSnackbar.showLong(this, "Saved encryption key unavailable. Please re-enter and save your password.");
             } else {
                 pBox.setText(decrypted);
             }
@@ -179,13 +185,13 @@ public class EditActivity extends AppCompatActivity {
         String u = uBox.getText() != null ? uBox.getText().toString().trim() : "";
         String p = pBox.getText() != null ? pBox.getText().toString() : "";
         if (u.isEmpty() || p.isEmpty()) {
-            Toast.makeText(this, "Username and Password cannot be empty", Toast.LENGTH_SHORT).show();
+            AppSnackbar.showShort(this, "Username and Password cannot be empty");
             return;
         }
 
         String encryptedPass = Crypt.enc(p);
         if (encryptedPass == null) {
-            Toast.makeText(this, "Secure storage error: unable to encrypt credentials.", Toast.LENGTH_LONG).show();
+            AppSnackbar.showLong(this, "Secure storage error: unable to encrypt credentials.");
             return;
         }
 
@@ -201,7 +207,7 @@ public class EditActivity extends AppCompatActivity {
         // Flush previous session cookies and server session; only clear cached data if username changed
         SessionFlush.flushProviderSession(this, displayName, logoutUser, usernameChanged, () -> {
             if (isFinishing() || isDestroyed()) return;
-            Toast.makeText(this, displayName + " credentials saved & session refreshed!", Toast.LENGTH_SHORT).show();
+            AppSnackbar.postPending(displayName + " credentials saved & session refreshed!", Snackbar.LENGTH_SHORT);
             finish();
         });
     }
@@ -222,7 +228,7 @@ public class EditActivity extends AppCompatActivity {
 
                     SessionFlush.flushProviderSession(this, displayName, previousUsername, true, () -> {
                         if (isFinishing() || isDestroyed()) return;
-                        Toast.makeText(this, displayName + " credentials deleted.", Toast.LENGTH_SHORT).show();
+                        AppSnackbar.postPending(displayName + " credentials deleted.", Snackbar.LENGTH_SHORT);
                         finish();
                     });
                 })

@@ -10,7 +10,6 @@ import android.view.MenuItem;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -44,13 +43,13 @@ public class WebActivity extends AppCompatActivity {
 
     public static void openExternalBrowser(Context ctx, String rawUrl) {
         if (!PortalHttpClient.isHttpOrHttpsUrl(rawUrl)) {
-            Toast.makeText(ctx, "Unsupported or unsafe link.", Toast.LENGTH_SHORT).show();
+            AppSnackbar.showShort(ctx, "Unsupported or unsafe link.");
             return;
         }
         try {
             ctx.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl.trim())));
         } catch (Exception e) {
-            Toast.makeText(ctx, "No browser app found to open this link.", Toast.LENGTH_SHORT).show();
+            AppSnackbar.showShort(ctx, "No browser app found to open this link.");
         }
     }
 

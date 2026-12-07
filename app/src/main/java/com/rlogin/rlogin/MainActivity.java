@@ -8,7 +8,6 @@ import android.view.MenuItem;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -18,6 +17,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.snackbar.Snackbar;
 
 public class MainActivity extends AppCompatActivity {
     private Db db;
@@ -97,7 +97,7 @@ public class MainActivity extends AppCompatActivity {
                 }
                 WifiAutoConnectManager.setAutoLoginEnabled(this, isChecked);
                 if (isChecked) {
-                    Toast.makeText(this, "Auto-login enabled: connects when on campus Wi-Fi", Toast.LENGTH_SHORT).show();
+                    AppSnackbar.showShort(this, "Auto-login enabled: connects when on campus Wi-Fi");
                 }
             });
         }
@@ -151,6 +151,7 @@ public class MainActivity extends AppCompatActivity {
                 WifiAutoConnectManager.setAutoLoginEnabled(this, false);
             }
         }
+        AppSnackbar.showPending(this);
     }
 
     private boolean hasCredentials(String[] saved) {
@@ -159,7 +160,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void redirectToSetup(String site) {
-        Toast.makeText(this, "Please set up " + site + " credentials first", Toast.LENGTH_SHORT).show();
+        redirectToSetup(site, "Please set up " + site + " credentials first", Snackbar.LENGTH_SHORT);
+    }
+
+    private void redirectToSetup(String site, String message, int duration) {
+        AppSnackbar.postPending(message, duration);
         Intent i = new Intent(this, EditActivity.class);
         i.putExtra("site", site);
         startActivity(i);
@@ -173,8 +178,11 @@ public class MainActivity extends AppCompatActivity {
         }
         String[] decrypted = db.getDecrypted(site);
         if (decrypted == null) {
-            Toast.makeText(this, "Saved " + site + " key unavailable. Please re-save credentials.", Toast.LENGTH_LONG).show();
-            redirectToSetup(site);
+            redirectToSetup(
+                    site,
+                    "Saved " + site + " key unavailable. Please re-save credentials.",
+                    Snackbar.LENGTH_LONG
+            );
             return;
         }
         Intent i = new Intent(this, targetActivity);
@@ -219,15 +227,21 @@ public class MainActivity extends AppCompatActivity {
                 if (site.equals("WIFI")) {
                     String[] creds = db.getDecrypted("WIFI");
                     if (creds == null) {
-                        Toast.makeText(this, "Saved Wi-Fi key unavailable. Please re-save credentials.", Toast.LENGTH_LONG).show();
-                        redirectToSetup("WIFI");
+                        redirectToSetup(
+                                "WIFI",
+                                "Saved Wi-Fi key unavailable. Please re-save credentials.",
+                                Snackbar.LENGTH_LONG
+                        );
                         return;
                     }
                     Net.loginWifi(this, creds[0], creds[1]);
                 } else {
                     if (db.getDecrypted(site) == null) {
-                        Toast.makeText(this, "Saved " + site + " key unavailable. Please re-save credentials.", Toast.LENGTH_LONG).show();
-                        redirectToSetup(site);
+                        redirectToSetup(
+                                site,
+                                "Saved " + site + " key unavailable. Please re-save credentials.",
+                                Snackbar.LENGTH_LONG
+                        );
                         return;
                     }
                     Intent i = new Intent(this, WebActivity.class);

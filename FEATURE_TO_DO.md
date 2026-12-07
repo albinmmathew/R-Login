@@ -17,6 +17,10 @@ This document tracks upcoming plans, architectural upgrades, and completed featu
 
 ## Completed Features
 
+### Switchable Portal Gate App Icons
+- **Implemented in:** Version `3.1.0` (`v3-dev`)
+- **Summary:** Designed and implemented custom Portal Gate `R.` adaptive (`<adaptive-icon>` + `<monochrome>`) and legacy mipmap icons across 4 launcher `<activity-alias>` targets managed by `AppIconManager` and an interactive horizontal carousel (`AppIconPickerHelper`) in **Settings**, defaulting to **Classic Light** and allowing independent selection of **Classic Light**, **Classic Dark**, **Neo-Brutalist Light**, or **Neo-Brutalist Dark**.
+
 ### Security Hardening, Fail-Closed Crypto & Stability Overhaul
 - **Implemented in:** Version `3.1.0` (`v3-dev`)
 - **Summary:** Eliminated plaintext/raw-ciphertext fallbacks in `Crypt` and `Db.getDecrypted`; disabled cloud/ADB backup (`allowBackup="false"` + exclude rules); scoped cleartext HTTP solely to `172.16.0.20` via `network_security_config.xml`; hardened WebView JS credential escaping, HTTPS host validation, file/content access restrictions, and `onDestroy()` cleanup; sent Moodle `wstoken` via POST bodies and stripped tokens from browser fallbacks; added `FLAG_SECURE` to `EditActivity`; hardened `GitHubUpdater` APK origin checks, `STATUS_SUCCESSFUL` verification, HTML escaping, and Activity lifecycle guards; secured `QuickLoginWidgetProvider` with a random SharedPreferences nonce; narrowed `FileProvider` paths; enabled R8 minification with `@JavascriptInterface` keep rules; fixed `ReportActivity` infinite-loading and `< 75%` bunker states; introduced shared `AppExecutors` and singleton `Db.getInstance()`; scoped per-origin `SessionFlush` cookie clearing; and renamed `M-WiFi` across the app and docs to **Campus Wi-Fi** / **Wi-Fi**.

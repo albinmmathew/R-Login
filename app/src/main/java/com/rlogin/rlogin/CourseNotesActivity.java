@@ -12,7 +12,6 @@ import android.webkit.MimeTypeMap;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.FileProvider;
@@ -461,7 +460,7 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     sectionAdapter.setItemDownloading(item.id, false);
-                    Toast.makeText(this, friendlyError(e, "Unable to download document."), Toast.LENGTH_LONG).show();
+                    AppSnackbar.showLong(this, friendlyError(e, "Unable to download document."));
                 });
             } finally {
                 if (conn != null) conn.disconnect();
@@ -474,9 +473,9 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
         File localFile = resolveLocalFile(item);
         if (localFile.exists()) {
             if (localFile.delete()) {
-                Toast.makeText(this, "Removed downloaded file.", Toast.LENGTH_SHORT).show();
+                AppSnackbar.showShort(this, "Removed downloaded file.");
             } else {
-                Toast.makeText(this, "Unable to delete cached file.", Toast.LENGTH_SHORT).show();
+                AppSnackbar.showShort(this, "Unable to delete cached file.");
             }
         }
         sectionAdapter.notifyDataSetChanged();
@@ -531,7 +530,7 @@ public class CourseNotesActivity extends AppCompatActivity implements CourseSect
             if (item.fileurl != null && !item.fileurl.isEmpty()) {
                 openInWebActivity(item, toCleanWebUrl(item.fileurl));
             } else {
-                Toast.makeText(this, "No app found to open this file.", Toast.LENGTH_LONG).show();
+                AppSnackbar.showLong(this, "No app found to open this file.");
             }
         }
     }

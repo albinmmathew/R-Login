@@ -15,7 +15,6 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
-import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -408,7 +407,7 @@ public class MarksheetActivity extends AppCompatActivity {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     resetPdfButton();
-                    Toast.makeText(this, "Could not download PDF: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    AppSnackbar.showLong(this, "Could not download PDF: " + e.getMessage());
                 });
             } finally {
                 if (conn != null) conn.disconnect();
@@ -431,7 +430,7 @@ public class MarksheetActivity extends AppCompatActivity {
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(Intent.createChooser(intent, "Open Marksheet PDF"));
         } catch (Exception e) {
-            Toast.makeText(this, "No PDF viewer app found. Saved to " + file.getName(), Toast.LENGTH_LONG).show();
+            AppSnackbar.showLong(this, "No PDF viewer app found. Saved to " + file.getName());
         }
     }
 

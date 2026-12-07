@@ -94,7 +94,8 @@ public class StatusNotifier {
         PendingIntent pendingIntent = PendingIntent.getActivity(context, 0, intent, pendingFlags);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_qs_wifi)
+                .setSmallIcon(R.drawable.ic_notif_portal)
+                .setColor(AppIconManager.getNotificationAccentColor(context))
                 .setContentTitle("Campus Wi-Fi")
                 .setContentText(message)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(message))
