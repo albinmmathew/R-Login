@@ -95,7 +95,7 @@ public class ReportAdapter extends RecyclerView.Adapter<ReportAdapter.ViewHolder
                 txtBunker.setText(isBrutalist ? msg.toUpperCase() : msg);
                 if (isBrutalist) {
                     txtBunker.setBackgroundResource(R.drawable.bg_neo_pill_danger);
-                    txtBunker.setTextColor(0xFFD52C36);
+                    txtBunker.setTextColor(0xFFFFFFFF);
                 } else {
                     txtBunker.setBackgroundColor(0x1AF44336);
                     txtBunker.setTextColor(0xFFD32F2F);
@@ -113,7 +113,7 @@ public class ReportAdapter extends RecyclerView.Adapter<ReportAdapter.ViewHolder
             // Below 75%: danger
             if (isBrutalist) {
                 txtBunker.setBackgroundResource(R.drawable.bg_neo_pill_danger);
-                txtBunker.setTextColor(0xFFD52C36);
+                txtBunker.setTextColor(0xFFFFFFFF);
             } else {
                 txtBunker.setBackgroundColor(0x1AF44336);
                 txtBunker.setTextColor(0xFFD32F2F);
