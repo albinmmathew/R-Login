@@ -152,6 +152,7 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         AppSnackbar.showPending(this);
+        GitHubUpdater.resumePendingUpdateIfPermitted(this);
     }
 
     private boolean hasCredentials(String[] saved) {

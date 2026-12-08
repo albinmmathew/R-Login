@@ -176,6 +176,12 @@ public class SettingsActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        GitHubUpdater.resumePendingUpdateIfPermitted(this);
+    }
+
     public static String getFallbackMessage() {
         return "Release notes are not available offline.\n\nConnect to the internet and tap 'Check for Updates' to view the latest changelog.";
     }

@@ -13,6 +13,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.Html;
 import android.util.TypedValue;
@@ -34,13 +36,17 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
+import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URI;
 import java.net.URL;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class GitHubUpdater {
     private static final String GITHUB_RELEASES_API = "https://api.github.com/repos/albinmmathew/R-Login/releases/latest";
+    private static volatile String pendingApkUrl;
+    private static volatile boolean awaitingInstallPermission;
 
     public static AlertDialog createThemedDialog(Context context, View view) {
         AlertDialog dialog = new AlertDialog.Builder(context)
@@ -403,6 +409,21 @@ public class GitHubUpdater {
         }
     }
 
+    public static void resumePendingUpdateIfPermitted(Activity activity) {
+        if (!awaitingInstallPermission || pendingApkUrl == null || !isActivityAlive(activity)) {
+            return;
+        }
+        awaitingInstallPermission = false;
+        String url = pendingApkUrl;
+        pendingApkUrl = null;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || activity.getPackageManager().canRequestPackageInstalls()) {
+            startApkDownload(activity, url);
+        } else {
+            AppSnackbar.showLong(activity, "Install permission not granted. Update cancelled.");
+        }
+    }
+
     public static void startApkDownload(Context context, String apkUrl) {
         if (!isTrustedReleaseApkUrl(apkUrl)) {
             AppSnackbar.showLong(context, "Untrusted update download URL blocked.");
@@ -428,6 +449,9 @@ public class GitHubUpdater {
                 TextView title = v.findViewById(R.id.txt_dialog_title);
                 if (title != null) title.setText(isBrutalist ? "PERMISSION REQUIRED" : "Permission Required");
 
+                TextView curVer = v.findViewById(R.id.badge_current_version);
+                if (curVer != null) curVer.setText("v" + BuildConfig.VERSION_NAME);
+
                 ProgressBar progress = v.findViewById(R.id.progress_checking);
                 if (progress != null) progress.setVisibility(View.GONE);
 
@@ -440,7 +464,11 @@ public class GitHubUpdater {
                 Button btnNeg = v.findViewById(R.id.btn_negative);
                 if (btnNeg != null) {
                     btnNeg.setText(isBrutalist ? "CANCEL" : "Cancel");
-                    btnNeg.setOnClickListener(view -> dialog.dismiss());
+                    btnNeg.setOnClickListener(view -> {
+                        awaitingInstallPermission = false;
+                        pendingApkUrl = null;
+                        dialog.dismiss();
+                    });
                 }
 
                 Button btnPos = v.findViewById(R.id.btn_positive);
@@ -448,22 +476,33 @@ public class GitHubUpdater {
                     btnPos.setText(isBrutalist ? "OPEN SETTINGS →" : "Open Settings →");
                     btnPos.setVisibility(View.VISIBLE);
                     btnPos.setOnClickListener(view -> {
+                        pendingApkUrl = apkUrl;
+                        awaitingInstallPermission = true;
                         dialog.dismiss();
                         Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
                         intent.setData(Uri.parse("package:" + context.getPackageName()));
+                        if (!(context instanceof Activity)) {
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        }
                         context.startActivity(intent);
                     });
                 }
+
+                dialog.setOnCancelListener(d -> {
+                    awaitingInstallPermission = false;
+                    pendingApkUrl = null;
+                });
 
                 dialog.show();
                 return;
             }
         }
 
-        AppSnackbar.showShort(context, "Starting download...");
-
         try {
             File downloadsDir = context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+            if (downloadsDir != null && !downloadsDir.exists()) {
+                downloadsDir.mkdirs();
+            }
             File destinationFile = new File(downloadsDir, "R-Login-update.apk");
             if (destinationFile.exists()) {
                 destinationFile.delete();
@@ -472,50 +511,168 @@ public class GitHubUpdater {
             DownloadManager.Request request = new DownloadManager.Request(Uri.parse(apkUrl))
                     .setTitle("R-Login Update")
                     .setDescription("Downloading latest release")
-                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
                     .setDestinationUri(Uri.fromFile(destinationFile))
                     .setAllowedOverMetered(true)
                     .setAllowedOverRoaming(true);
 
             final Context appCtx = context.getApplicationContext();
             DownloadManager manager = (DownloadManager) appCtx.getSystemService(Context.DOWNLOAD_SERVICE);
-            if (manager != null) {
-                long downloadId = manager.enqueue(request);
+            if (manager == null) {
+                AppSnackbar.showLong(context, "Download manager unavailable.");
+                return;
+            }
 
-                BroadcastReceiver onComplete = new BroadcastReceiver() {
-                    @Override
-                    public void onReceive(Context c, Intent intent) {
-                        long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
-                        if (id == downloadId) {
-                            try {
-                                appCtx.unregisterReceiver(this);
-                            } catch (Exception ignored) {}
-                            boolean succeeded = false;
-                            try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(downloadId))) {
-                                if (cursor != null && cursor.moveToFirst()) {
-                                    int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-                                    succeeded = statusCol >= 0
-                                            && cursor.getInt(statusCol) == DownloadManager.STATUS_SUCCESSFUL;
-                                }
-                            } catch (Exception ignored) {}
-                            if (succeeded) {
-                                installApk(appCtx, destinationFile);
-                            } else {
-                                if (destinationFile.exists()) {
-                                    destinationFile.delete();
-                                }
-                                AppSnackbar.showLong(appCtx, "Update download failed or was cancelled.");
-                            }
+            long downloadId = manager.enqueue(request);
+            WeakReference<Activity> activityRef = (context instanceof Activity)
+                    ? new WeakReference<>((Activity) context)
+                    : new WeakReference<>(null);
+
+            AlertDialog progressDialog = null;
+            TextView progressStatusText = null;
+            Button progressCancelBtn = null;
+            if (isActivityAlive(context)) {
+                boolean isBrutalist = ThemeManager.isBrutalist(context);
+                int layoutId = isBrutalist ? R.layout.dialog_update : R.layout.dialog_classic;
+                View v = LayoutInflater.from(context).inflate(layoutId, null);
+                progressDialog = createThemedDialog(context, v);
+                progressDialog.setCancelable(false);
+
+                ImageView imgIcon = v.findViewById(R.id.img_icon);
+                if (imgIcon != null) {
+                    imgIcon.setImageResource(R.drawable.ic_update);
+                    if (!isBrutalist) {
+                        TypedValue val = new TypedValue();
+                        context.getTheme().resolveAttribute(androidx.appcompat.R.attr.colorPrimary, val, true);
+                        imgIcon.setImageTintList(ColorStateList.valueOf(val.data));
+                    }
+                }
+
+                TextView title = v.findViewById(R.id.txt_dialog_title);
+                if (title != null) title.setText(isBrutalist ? "DOWNLOADING UPDATE" : "Downloading Update");
+
+                TextView curVer = v.findViewById(R.id.badge_current_version);
+                if (curVer != null) curVer.setText("v" + BuildConfig.VERSION_NAME);
+
+                ProgressBar progress = v.findViewById(R.id.progress_checking);
+                if (progress != null) progress.setVisibility(View.VISIBLE);
+
+                progressStatusText = v.findViewById(R.id.txt_status_message);
+                if (progressStatusText != null) {
+                    progressStatusText.setVisibility(View.VISIBLE);
+                    progressStatusText.setText(isBrutalist ? "DOWNLOADING APK..." : "Downloading update...");
+                }
+
+                progressCancelBtn = v.findViewById(R.id.btn_negative);
+                if (progressCancelBtn != null) {
+                    progressCancelBtn.setText(isBrutalist ? "CANCEL" : "Cancel");
+                }
+
+                Button btnPos = v.findViewById(R.id.btn_positive);
+                if (btnPos != null) btnPos.setVisibility(View.GONE);
+            }
+
+            final AlertDialog finalDialog = progressDialog;
+            final TextView finalStatusText = progressStatusText;
+            final Handler mainHandler = new Handler(Looper.getMainLooper());
+            final AtomicBoolean finished = new AtomicBoolean(false);
+            final BroadcastReceiver[] receiverRef = new BroadcastReceiver[1];
+
+            Runnable finishCleanup = () -> {
+                mainHandler.removeCallbacksAndMessages(null);
+                if (receiverRef[0] != null) {
+                    try {
+                        appCtx.unregisterReceiver(receiverRef[0]);
+                    } catch (Exception ignored) {}
+                }
+                if (finalDialog != null && finalDialog.isShowing()) {
+                    try {
+                        finalDialog.dismiss();
+                    } catch (Exception ignored) {}
+                }
+            };
+
+            Runnable checkAndHandleCompletion = () -> {
+                if (finished.get()) return;
+                try (Cursor cursor = manager.query(new DownloadManager.Query().setFilterById(downloadId))) {
+                    if (cursor == null || !cursor.moveToFirst()) return;
+                    int statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
+                    if (statusCol < 0) return;
+                    int status = cursor.getInt(statusCol);
+
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        if (!finished.compareAndSet(false, true)) return;
+                        finishCleanup.run();
+                        Activity act = activityRef.get();
+                        Context installCtx = isActivityAlive(act) ? act : appCtx;
+                        installApk(installCtx, destinationFile);
+                    } else if (status == DownloadManager.STATUS_FAILED) {
+                        if (!finished.compareAndSet(false, true)) return;
+                        finishCleanup.run();
+                        if (destinationFile.exists()) {
+                            destinationFile.delete();
+                        }
+                        Activity act = activityRef.get();
+                        Context msgCtx = isActivityAlive(act) ? act : appCtx;
+                        AppSnackbar.showLong(msgCtx, "Update download failed or was cancelled.");
+                    } else if (finalStatusText != null && isActivityAlive(activityRef.get())) {
+                        int soFarCol = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
+                        int totalCol = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
+                        long soFar = soFarCol >= 0 ? cursor.getLong(soFarCol) : 0;
+                        long total = totalCol >= 0 ? cursor.getLong(totalCol) : -1;
+                        if (total > 0) {
+                            int pct = (int) Math.min(100, (soFar * 100L) / total);
+                            finalStatusText.setText("Downloading update... " + pct + "%");
                         }
                     }
-                };
+                } catch (Exception ignored) {}
+            };
 
-                ContextCompat.registerReceiver(
-                        appCtx,
-                        onComplete,
-                        new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
-                        ContextCompat.RECEIVER_NOT_EXPORTED
-                );
+            receiverRef[0] = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context c, Intent intent) {
+                    long id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1);
+                    if (id == downloadId) {
+                        mainHandler.post(checkAndHandleCompletion);
+                    }
+                }
+            };
+
+            ContextCompat.registerReceiver(
+                    appCtx,
+                    receiverRef[0],
+                    new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+                    ContextCompat.RECEIVER_EXPORTED
+            );
+
+            Runnable pollRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    if (finished.get()) return;
+                    checkAndHandleCompletion.run();
+                    if (!finished.get()) {
+                        mainHandler.postDelayed(this, 400);
+                    }
+                }
+            };
+            mainHandler.postDelayed(pollRunnable, 400);
+
+            if (finalDialog != null) {
+                if (progressCancelBtn != null) {
+                    progressCancelBtn.setOnClickListener(view -> {
+                        if (finished.compareAndSet(false, true)) {
+                            manager.remove(downloadId);
+                            finishCleanup.run();
+                            if (destinationFile.exists()) {
+                                destinationFile.delete();
+                            }
+                            AppSnackbar.showShort(context, "Update download cancelled.");
+                        }
+                    });
+                }
+                finalDialog.show();
+            } else {
+                AppSnackbar.showShort(context, "Starting download...");
             }
         } catch (Exception e) {
             AppSnackbar.showLong(context, "Download failed: " + e.getMessage());
@@ -534,7 +691,9 @@ public class GitHubUpdater {
 
         Intent install = new Intent(Intent.ACTION_VIEW);
         install.setDataAndType(apkUri, "application/vnd.android.package-archive");
-        install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (!(context instanceof Activity)) {
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
         install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
 
         try {
