@@ -1,10 +1,13 @@
 package com.rlogin.rlogin;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.Menu;
 import android.view.MenuItem;
+import android.view.View;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.TextView;
@@ -80,6 +83,26 @@ public class MainActivity extends AppCompatActivity {
         Button nLms = findViewById(R.id.n_lms);
         if (nLms != null) {
             nLms.setOnClickListener(v -> launchWithCredentials("LMS", CourseNotesActivity.class));
+        }
+
+        View.OnClickListener openOdTracker = v -> {
+            Intent browserIntent = new Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://odtracker.rajagiri.edu/site/loginDNS")
+            );
+            try {
+                startActivity(browserIntent);
+            } catch (ActivityNotFoundException e) {
+                AppSnackbar.showLong(this, "No browser app found to open OD Tracker.");
+            }
+        };
+        View cardOdTracker = findViewById(R.id.card_od_tracker);
+        if (cardOdTracker != null) {
+            cardOdTracker.setOnClickListener(openOdTracker);
+        }
+        Button cOdTracker = findViewById(R.id.c_od_tracker);
+        if (cOdTracker != null) {
+            cOdTracker.setOnClickListener(openOdTracker);
         }
 
         // Initialize and bind auto-login toggle
